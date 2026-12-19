@@ -9,6 +9,8 @@ window.SITE = {
     en: "Senior Data Science Consultant at Wells Fargo. I work at the intersection of statistics, machine learning and LLMs — from model validation and fraud modeling to LLM-based text evaluation. PhD in Statistics from UConn.",
     zh: "富国银行高级数据科学顾问。我的工作横跨统计学、机器学习与大语言模型——从模型验证、欺诈建模，到基于大语言模型的文本评估。康涅狄格大学统计学博士。",
   },
+  // 网站所在的 GitHub 仓库（管理模式下「+」按钮会把内容直接发布到这里）
+  github: { owner: "yellowzijian", repo: "yellowzijian.github.io", branch: "master" },
   avatar: "avatar.jpg",              // 头像图片路径；留空则显示首字母
   location: { en: "Charlotte, NC", zh: "北卡罗来纳州夏洛特" },
   links: [

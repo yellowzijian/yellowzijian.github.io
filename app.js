@@ -12,6 +12,24 @@ let LANG = localStorage.getItem("lang") || ((navigator.language || "").toLowerCa
 const L = v => (v && typeof v === "object" && !Array.isArray(v) && ("en" in v || "zh" in v)) ? (v[LANG] ?? v.en ?? v.zh ?? "") : (v ?? "");
 const T = {
   en: {
+    podcast: "Podcast", photos: "Photos",
+    podSub: n => `Voice notes and conversations · ${n} ${n === 1 ? "episode" : "episodes"}`, podEmpty: "No episodes yet — stay tuned 🎙",
+    photoSub: n => `Moments from everyday life · ${n} ${n === 1 ? "photo" : "photos"}`, photoEmpty: "No photos yet 📷",
+    addPost: "New post", addEp: "New episode", addPhoto: "Add photos",
+    fAudio: "Audio file", fRecord: "● Record", fStop: "■ Stop", fRecHint: "or record right here", fRecorded: "Recording ready",
+    fTitle: "Title", fDesc: "Notes (Markdown supported)", fDate: "Date", fCaption: "Caption (optional)", fPhotos: "Choose photos",
+    fOther: "Chinese version (optional)", fOtherHint: "Shown only when the site is switched to Chinese.",
+    publish: "Publish", cancel: "Cancel", publishing: "Publishing…", published: "Published — live on the site in about a minute",
+    needAudio: "Choose an audio file or record one first", needPhotos: "Choose at least one photo", tooBig: "File is too large (max 40 MB)",
+    micDenied: "Cannot access the microphone", photoBad: n => `Could not read ${n}`,
+    del: "Delete", confirmDel: "Delete this from the site?", deleted: "Deleted", failed: m => `Failed: ${m}`,
+    wPublish: "🚀 Publish to the site",
+    admin: "Admin", adminTitle: "Owner mode",
+    adminIntro: "This page is for the site owner. With owner mode on, a + button appears on the Blog, Podcast and Photos pages so you can publish straight from the browser.",
+    adminSteps: (o, r) => `<ol><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens → Generate new token</a>.</li><li>Repository access: <b>Only select repositories</b> → <code>${o}/${r}</code>.</li><li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li><li>Generate the token and paste it below.</li></ol><p>The token is stored only in this browser. It is never uploaded to the site.</p>`,
+    adminPh: "Paste your GitHub token", adminSave: "Save & verify", adminOk: "Verified — owner mode is on",
+    adminOn: "Owner mode is on in this browser. The + buttons are now visible.", adminOff: "Turn off owner mode",
+    adminBad: "This token cannot write to the repository",
     home: "Home", blog: "Blog", themeToggle: "Toggle theme", langToggle: "Switch language",
     footer: "Built with ♥ · Markdown powered",
     welcome: "Welcome", hi: "Hi, I'm ", hiEnd: ".",
@@ -32,6 +50,24 @@ const T = {
     localDone: "Published locally (visible in this browser only)", confirmClear: "Clear the draft?",
   },
   zh: {
+    podcast: "播客", photos: "照片",
+    podSub: n => `语音与随想 · 共 ${n} 期`, podEmpty: "还没有节目，敬请期待 🎙",
+    photoSub: n => `日常生活的一些瞬间 · 共 ${n} 张`, photoEmpty: "还没有照片 📷",
+    addPost: "写新文章", addEp: "添加节目", addPhoto: "添加照片",
+    fAudio: "音频文件", fRecord: "● 录音", fStop: "■ 停止", fRecHint: "或直接在这里录音", fRecorded: "录音已就绪",
+    fTitle: "标题", fDesc: "内容简介（支持 Markdown）", fDate: "日期", fCaption: "说明文字（可选）", fPhotos: "选择照片",
+    fOther: "英文版本（可选）", fOtherHint: "只在网站切换到英文时显示。",
+    publish: "发布", cancel: "取消", publishing: "正在发布…", published: "已发布，约 1 分钟后在线上生效",
+    needAudio: "先选择音频文件或录一段音", needPhotos: "至少选择一张照片", tooBig: "文件太大（最大 40 MB）",
+    micDenied: "无法使用麦克风", photoBad: n => `无法读取 ${n}`,
+    del: "删除", confirmDel: "确定从网站上删除吗？", deleted: "已删除", failed: m => `失败：${m}`,
+    wPublish: "🚀 发布到网站",
+    admin: "管理", adminTitle: "管理模式",
+    adminIntro: "这个页面只给网站主人用。开启管理模式后，博客、播客、照片页面会出现「+」按钮，可以直接在浏览器里发布内容。",
+    adminSteps: (o, r) => `<ol><li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens → Generate new token</a>。</li><li>Repository access 选 <b>Only select repositories</b> → <code>${o}/${r}</code>。</li><li>Permissions → Repository permissions → <b>Contents: Read and write</b>。</li><li>生成令牌后粘贴到下面。</li></ol><p>令牌只保存在这个浏览器里，不会上传到网站。</p>`,
+    adminPh: "粘贴你的 GitHub 令牌", adminSave: "保存并验证", adminOk: "验证成功，管理模式已开启",
+    adminOn: "此浏览器已开启管理模式，现在可以看到各页面的「+」按钮。", adminOff: "退出管理模式",
+    adminBad: "这个令牌没有写入仓库的权限",
     home: "首页", blog: "博客", themeToggle: "切换主题", langToggle: "切换语言",
     footer: "用 ♥ 构建 · 由 Markdown 驱动",
     welcome: "欢迎来访", hi: "你好，我是", hiEnd: "。",
@@ -71,8 +107,8 @@ function applyChrome() {
   $("#site-name").textContent = L(S.name);
   $("#footer-name").textContent = L(S.name);
   $("#footer-note").textContent = t("footer");
-  $('[data-link="home"]').textContent = t("home");
-  $('[data-link="blog"]').textContent = t("blog");
+  document.querySelectorAll("[data-link]").forEach(a => (a.textContent = t(a.dataset.link)));
+  $("#admin-link").textContent = t("admin");
   $("#theme-toggle").setAttribute("aria-label", t("themeToggle"));
   $("#lang-toggle").setAttribute("aria-label", t("langToggle"));
   document.querySelectorAll("#lang-toggle [data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === LANG));
@@ -95,6 +131,96 @@ $("#lang-toggle").onclick = async e => {
   applyChrome();
   if (target && target !== location.hash) location.hash = target; else route(true);
 };
+
+/* ---------- Owner mode: publish straight to the GitHub repo ---------- */
+const GH = S.github || {};
+const TOKEN_KEY = "gh-token";
+const token = () => localStorage.getItem(TOKEN_KEY);
+const isOwner = () => !!token() && !!GH.repo;
+const OTHER = () => (LANG === "zh" ? "en" : "zh");
+// 严格取当前语言的内容（没有就返回空，不回退到另一种语言）
+const strict = v => (v && typeof v === "object") ? (v[LANG] || "") : (v || "");
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const byDate = (a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.id || "").localeCompare(String(a.id || ""));
+
+async function gh(path, opt = {}, tok = token()) {
+  const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}${path}`, {
+    method: opt.method || "GET",
+    headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${tok}`, ...(opt.body ? { "Content-Type": "application/json" } : {}) },
+    body: opt.body ? JSON.stringify(opt.body) : undefined,
+  });
+  if (!r.ok) {
+    const e = new Error(`GitHub ${r.status}: ${(await r.json().catch(() => ({}))).message || r.statusText}`);
+    e.status = r.status; throw e;
+  }
+  return r.status === 204 ? null : r.json();
+}
+async function toBase64(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+// 读取仓库里最新的 JSON 列表（不经过网页缓存）
+async function readRepoJson(path) {
+  try {
+    const f = await gh(`/contents/${path}?ref=${GH.branch}`);
+    const bytes = Uint8Array.from(atob(f.content.replace(/\s/g, "")), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) { if (e.status === 404) return []; throw e; }
+}
+// 一次提交里新增 / 修改 / 删除多个文件：changes = [{ path, text } | { path, blob } | { path, remove: true }]
+async function commitFiles(message, changes) {
+  const parent = (await gh(`/git/ref/heads/${GH.branch}`)).object.sha;
+  const base = (await gh(`/git/commits/${parent}`)).tree.sha;
+  const tree = [];
+  for (const c of changes) {
+    if (c.remove) { tree.push({ path: c.path, mode: "100644", type: "blob", sha: null }); continue; }
+    const content = await toBase64(c.blob || new Blob([c.text]));
+    const blob = await gh("/git/blobs", { method: "POST", body: { content, encoding: "base64" } });
+    tree.push({ path: c.path, mode: "100644", type: "blob", sha: blob.sha });
+  }
+  const newTree = await gh("/git/trees", { method: "POST", body: { base_tree: base, tree } });
+  const commit = await gh("/git/commits", { method: "POST", body: { message, tree: newTree.sha, parents: [parent] } });
+  await gh(`/git/refs/heads/${GH.branch}`, { method: "PATCH", body: { sha: commit.sha } });
+}
+const jsonText = v => JSON.stringify(v, null, 2) + "\n";
+
+// 播客 / 照片的列表：主人直接读仓库（永远最新），访客读网页上的 list.json
+const LISTS = {};
+async function loadList(dir) {
+  if (LISTS[dir]) return LISTS[dir];
+  let list = null;
+  if (isOwner()) { try { list = await readRepoJson(`${dir}/list.json`); } catch (e) { console.warn(e); } }
+  if (!list) { try { list = await (await fetch(`${dir}/list.json`, { cache: "no-store" })).json(); } catch { list = []; } }
+  return (LISTS[dir] = Array.isArray(list) ? list : []);
+}
+
+/* ---------- Small UI helpers ---------- */
+const addBtn = (id, label) => isOwner() ? `<button class="add-btn" id="${id}" title="${esc(label)}" aria-label="${esc(label)}">+</button>` : "";
+const delBtn = (attrs = "") => isOwner() ? `<button class="del-btn" ${attrs} title="${esc(t("del"))}" aria-label="${esc(t("del"))}">🗑</button>` : "";
+function openModal(html) {
+  const d = document.createElement("dialog");
+  d.className = "modal";
+  d.innerHTML = html;
+  document.body.appendChild(d);
+  d.addEventListener("close", () => d.remove());
+  d.addEventListener("click", e => { if (e.target === d) d.close(); });
+  d.querySelectorAll("[data-close]").forEach(b => (b.onclick = () => d.close()));
+  d.showModal();
+  return d;
+}
+// 发布按钮：执行期间禁用并显示“正在发布…”，失败时提示原因
+async function withBusy(btn, fn) {
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = t("publishing");
+  try { await fn(); return true; }
+  catch (e) { console.error(e); toast(t("failed", e.message)); return false; }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+const otherFields = inner => `<details class="other-lang"><summary>${t("fOther")}</summary><p class="hint" style="margin:8px 0">${t("fOtherHint")}</p>${inner}</details>`;
+const bilingual = (cur, other) => ({ [LANG]: cur, ...(other ? { [OTHER()]: other } : {}) });
+const fmtDuration = s => (Number.isFinite(s) && s > 0) ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "";
 
 /* ---------- Markdown (+ front matter, + KaTeX math) ---------- */
 function parseFrontMatter(raw) {
@@ -269,7 +395,7 @@ async function viewBlog() {
   const tags = [...new Set(posts.flatMap(p => p.tags))];
   let active = null, q = "";
   app.innerHTML = `
-    <h1 class="page-title"><span class="gradient-text">${t("blogTitle")}</span></h1>
+    <div class="page-head"><h1 class="page-title"><span class="gradient-text">${t("blogTitle")}</span></h1>${addBtn("add-post", t("addPost"))}</div>
     <p class="muted">${t("blogSub", posts.length)}</p>
     <div class="toolbar">
       <input class="search" id="q" placeholder="${esc(t("search"))}" />
@@ -282,6 +408,7 @@ async function viewBlog() {
       (!q || (p.title + p.body + (p.summary || "")).toLowerCase().includes(q)));
     $("#list").innerHTML = list.map(postCard).join("") || `<div class="empty">${posts.length ? t("noMatch") : t("emptyHome")}</div>`;
   };
+  if ($("#add-post")) $("#add-post").onclick = () => (location.hash = "#/write");
   $("#q").oninput = e => { q = e.target.value.toLowerCase(); draw(); };
   $("#tags").onclick = e => {
     const b = e.target.closest(".tag-btn"); if (!b) return;
@@ -299,7 +426,7 @@ async function viewPost(slug) {
   const idx = posts.indexOf(p), prev = posts[idx + 1], next = posts[idx - 1];
   app.innerHTML = `<div class="progress" id="progress"></div>
   <article class="article">
-    <a class="back" href="#/blog">${t("backBlog")}</a>
+    <div style="display:flex;justify-content:space-between;align-items:center"><a class="back" href="#/blog">${t("backBlog")}</a>${p.local ? "" : delBtn('id="del-post"')}</div>
     <div class="meta" style="margin-bottom:14px"><span>${fmtDate(p.date)}</span><span>·</span><span>${t("minRead", minutes(p.body))}</span>${p.tags.map(t => `<span class="chip">#${esc(t)}</span>`).join("")}</div>
     <h1 class="title">${esc(p.title || p.slug)}</h1>
     ${p.summary ? `<p class="muted" style="font-size:19px">${esc(p.summary)}</p>` : ""}
@@ -313,12 +440,21 @@ async function viewPost(slug) {
   </article>`;
   highlight(app);
   document.title = `${p.title} · ${L(S.name)}`;
+  if ($("#del-post")) $("#del-post").onclick = async e => {
+    if (!confirm(t("confirmDel"))) return;
+    const file = p.slug + ".md";
+    const ok = await withBusy(e.currentTarget, async () => {
+      const list = (await readRepoJson("posts/list.json")).filter(f => f !== file);
+      await commitFiles(`Delete post: ${p.title}`, [{ path: "posts/" + file, remove: true }, { path: "posts/list.json", text: jsonText(list) }]);
+      POSTS = POSTS.filter(x => x !== p);
+    });
+    if (ok) { toast(t("deleted")); location.hash = "#/blog"; }
+  };
 }
 
 function viewWrite() {
-  const today = new Date().toISOString().slice(0, 10);
   const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null") || {
-    title: "", date: today, tags: "", summary: "", body: t("wBody"),
+    title: "", date: today(), tags: "", summary: "", body: t("wBody"),
   };
   app.innerHTML = `
     <h1 class="page-title"><span class="gradient-text">${t("wTitle")}</span></h1>
@@ -334,7 +470,8 @@ function viewWrite() {
       <div class="card preview"><div class="prose" id="w-prev"></div></div>
     </div>
     <div class="cta">
-      <button class="btn primary" id="w-dl">${t("wDl")}</button>
+      ${isOwner() ? `<button class="btn primary" id="w-pub">${t("wPublish")}</button>` : ""}
+      <button class="btn${isOwner() ? "" : " primary"}" id="w-dl">${t("wDl")}</button>
       <button class="btn" id="w-local">${t("wLocal")}</button>
       <button class="btn" id="w-clear">${t("wClear")}</button>
     </div>
@@ -348,7 +485,7 @@ function viewWrite() {
     const v = get();
     localStorage.setItem(DRAFT_KEY, JSON.stringify(v));
     clearTimeout(timer);
-    timer = setTimeout(() => { $("#w-prev").innerHTML = (v.title ? `<h1>${esc(v.title)}</h1>` : "") + renderMarkdown(v.body); highlight($("#w-prev")); }, 120);
+    timer = setTimeout(() => { if (!$("#w-prev")) return; $("#w-prev").innerHTML = (v.title ? `<h1>${esc(v.title)}</h1>` : "") + renderMarkdown(v.body); highlight($("#w-prev")); }, 120);
   };
   app.querySelectorAll(".field").forEach(f => f.addEventListener("input", update));
   $("#w-body").addEventListener("keydown", e => {
@@ -360,6 +497,22 @@ function viewWrite() {
   const tagList = v => v.tags.split(/[,，]/).map(s => s.trim()).filter(Boolean);
   const toMd = v => `---\ntitle: ${v.title}\ndate: ${v.date}\nlang: ${LANG}\ntags: [${tagList(v).join(", ")}]\nsummary: ${v.summary}\n---\n\n${v.body}\n`;
 
+  if ($("#w-pub")) $("#w-pub").onclick = async e => {
+    const v = get(); if (!v.title) return toast(t("needTitle"));
+    const slug = slugify(v) + (LANG === "en" ? ".en" : ""), file = slug + ".md";
+    const ok = await withBusy(e.currentTarget, async () => {
+      const list = await readRepoJson("posts/list.json");
+      if (!list.includes(file)) list.unshift(file);
+      await commitFiles(`Add post: ${v.title}`, [{ path: "posts/" + file, text: toMd(v) }, { path: "posts/list.json", text: jsonText(list) }]);
+      await loadPosts();
+      POSTS = [{ slug, key: slug.replace(/\.(en|zh)$/, ""), lang: LANG, title: v.title, date: v.date, summary: v.summary, tags: tagList(v), body: v.body },
+        ...POSTS.filter(x => x.slug !== slug)].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+    });
+    if (!ok) return;
+    localStorage.removeItem(DRAFT_KEY);
+    toast(t("published"));
+    location.hash = "#/post/" + encodeURIComponent(slug);
+  };
   $("#w-dl").onclick = () => {
     const v = get(); if (!v.title) return toast(t("needTitle"));
     const name = slugify(v) + (LANG === "en" ? ".en" : "") + ".md";
@@ -386,6 +539,225 @@ function viewWrite() {
   };
 }
 
+/* ---------- Podcast ---------- */
+async function viewPodcast() {
+  const eps = (await loadList("podcast")).filter(e => strict(e.title)).sort(byDate);
+  app.innerHTML = `
+    <div class="page-head"><h1 class="page-title"><span class="gradient-text">${t("podcast")}</span></h1>${addBtn("add-ep", t("addEp"))}</div>
+    <p class="muted">${t("podSub", eps.length)}</p>
+    <div class="ep-list">${eps.map((e, i) => `
+      <div class="card ep" style="animation-delay:${i * 60}ms">
+        <div class="meta"><span>${fmtDate(e.date)}</span>${fmtDuration(e.duration) ? `<span>·</span><span>${fmtDuration(e.duration)}</span>` : ""}<span style="margin-left:auto">${delBtn(`data-del="${esc(e.id)}"`)}</span></div>
+        <h4>${esc(strict(e.title))}</h4>
+        <audio controls preload="none" src="${esc(e._url || e.audio)}"></audio>
+        ${strict(e.desc) ? `<div class="prose ep-desc">${renderMarkdown(strict(e.desc))}</div>` : ""}
+      </div>`).join("") || `<div class="empty">${t("podEmpty")}</div>`}
+    </div>`;
+  highlight(app);
+  if ($("#add-ep")) $("#add-ep").onclick = episodeForm;
+  app.querySelectorAll("[data-del]").forEach(b => (b.onclick = async () => {
+    const ep = eps.find(e => e.id === b.dataset.del);
+    if (!ep || !confirm(t("confirmDel"))) return;
+    const ok = await withBusy(b, async () => {
+      const list = (await readRepoJson("podcast/list.json")).filter(e => e.id !== ep.id);
+      await commitFiles(`Delete podcast episode: ${strict(ep.title)}`, [{ path: ep.audio, remove: true }, { path: "podcast/list.json", text: jsonText(list) }]);
+      LISTS.podcast = LISTS.podcast.filter(e => e.id !== ep.id);
+    });
+    if (ok) { toast(t("deleted")); viewPodcast(); }
+  }));
+}
+
+function episodeForm() {
+  let recorded = null, recorder = null, stream = null;
+  const d = openModal(`
+    <h3>${t("addEp")}</h3>
+    <label>${t("fAudio")}<input class="field" type="file" id="e-file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm"></label>
+    <div class="rec-row"><button type="button" class="btn" id="e-rec">${t("fRecord")}</button><span class="muted" id="e-rec-state">${t("fRecHint")}</span></div>
+    <audio controls id="e-prev" hidden></audio>
+    <label>${t("fTitle")}<input class="field" id="e-title"></label>
+    <label>${t("fDesc")}<textarea class="field" id="e-desc" rows="5"></textarea></label>
+    <label>${t("fDate")}<input class="field" type="date" id="e-date" value="${today()}"></label>
+    ${otherFields(`<label>${t("fTitle")}<input class="field" id="e-title2"></label><label>${t("fDesc")}<textarea class="field" id="e-desc2" rows="3"></textarea></label>`)}
+    <div class="cta"><button class="btn primary" id="e-pub">${t("publish")}</button><button class="btn" data-close>${t("cancel")}</button></div>`);
+  const q = s => d.querySelector(s);
+  const stopStream = () => { stream && stream.getTracks().forEach(tr => tr.stop()); stream = null; };
+  d.addEventListener("close", () => { if (recorder && recorder.state !== "inactive") recorder.stop(); stopStream(); });
+  const preview = blob => { const a = q("#e-prev"); a.src = URL.createObjectURL(blob); a.hidden = false; };
+  q("#e-file").onchange = e => { const f = e.target.files[0]; if (f) { recorded = null; preview(f); } };
+  q("#e-rec").onclick = async () => {
+    if (recorder && recorder.state === "recording") return recorder.stop();
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { return toast(t("micDenied")); }
+    const chunks = [], started = Date.now();
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = ev => ev.data.size && chunks.push(ev.data);
+    recorder.onstop = () => {
+      clearInterval(tick); stopStream();
+      recorded = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      recorded._seconds = (Date.now() - started) / 1000;
+      q("#e-file").value = ""; preview(recorded);
+      q("#e-rec").textContent = t("fRecord"); q("#e-rec-state").textContent = t("fRecorded");
+    };
+    const tick = setInterval(() => (q("#e-rec-state").textContent = "🔴 " + fmtDuration((Date.now() - started) / 1000 + 0.5)), 500);
+    recorder.start();
+    q("#e-rec").textContent = t("fStop"); q("#e-rec-state").textContent = "🔴 0:00";
+  };
+  q("#e-pub").onclick = async e => {
+    const btn = e.currentTarget;
+    const blob = recorded || q("#e-file").files[0];
+    const title = q("#e-title").value.trim(), date = q("#e-date").value || today();
+    if (!blob) return toast(t("needAudio"));
+    if (!title) return toast(t("needTitle"));
+    if (blob.size > 40 * 1024 * 1024) return toast(t("tooBig"));
+    const type = (blob.type || "").split(";")[0];
+    const ext = (blob.name && /\.(\w{2,5})$/.exec(blob.name)?.[1].toLowerCase())
+      || ({ "audio/webm": "webm", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/ogg": "ogg", "audio/wav": "wav" }[type]) || "webm";
+    const id = Date.now().toString(36);
+    const path = `podcast/audio/${date}-${id}.${ext}`;
+    const url = URL.createObjectURL(blob);
+    const duration = blob._seconds || await new Promise(res => {
+      const a = new Audio(); a.preload = "metadata";
+      a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(0);
+      setTimeout(() => res(0), 4000); a.src = url;
+    });
+    const item = { id, date, audio: path, title: bilingual(title, q("#e-title2").value.trim()), desc: bilingual(q("#e-desc").value.trim(), q("#e-desc2").value.trim()) };
+    if (Number.isFinite(duration) && duration > 0) item.duration = Math.round(duration);
+    const ok = await withBusy(btn, async () => {
+      const list = [item, ...(await readRepoJson("podcast/list.json"))];
+      await commitFiles(`Add podcast episode: ${title}`, [{ path, blob }, { path: "podcast/list.json", text: jsonText(list) }]);
+      const old = LISTS.podcast || [];
+      LISTS.podcast = list.map(x => x.id === id ? { ...x, _url: url } : (old.find(o => o.id === x.id) || x));
+    });
+    if (ok) { d.close(); toast(t("published")); viewPodcast(); }
+  };
+}
+
+/* ---------- Photos ---------- */
+async function viewPhotos() {
+  const photos = [...(await loadList("photos"))].sort(byDate);
+  app.innerHTML = `
+    <div class="page-head"><h1 class="page-title"><span class="gradient-text">${t("photos")}</span></h1>${addBtn("add-photo", t("addPhoto"))}</div>
+    <p class="muted">${t("photoSub", photos.length)}</p>
+    <div class="photo-grid">${photos.map((p, i) => `
+      <figure class="photo" data-i="${i}" tabindex="0">
+        <img loading="lazy" src="${esc(p._url || p.src)}" width="${+p.w || ""}" height="${+p.h || ""}" alt="${esc(strict(p.caption))}">
+        ${strict(p.caption) ? `<figcaption>${esc(strict(p.caption))}</figcaption>` : ""}
+      </figure>`).join("")}</div>
+    ${photos.length ? "" : `<div class="empty">${t("photoEmpty")}</div>`}`;
+  if ($("#add-photo")) $("#add-photo").onclick = photoForm;
+  app.querySelectorAll(".photo").forEach(f => {
+    f.onclick = () => lightbox(photos, +f.dataset.i);
+    f.onkeydown = e => { if (e.key === "Enter") lightbox(photos, +f.dataset.i); };
+  });
+}
+
+function lightbox(photos, i) {
+  const d = openModal(`<div class="lb"></div>`);
+  d.classList.add("lightbox");
+  const draw = () => {
+    const p = photos[i];
+    d.querySelector(".lb").innerHTML = `
+      <img src="${esc(p._url || p.src)}" alt="${esc(strict(p.caption))}">
+      <div class="lb-bar">
+        <button class="btn" data-go="-1" ${i ? "" : "disabled"}>←</button>
+        <div class="lb-cap">${strict(p.caption) ? `<b>${esc(strict(p.caption))}</b><br>` : ""}<span class="muted">${fmtDate(p.date)}</span></div>
+        ${delBtn("data-del")}
+        <button class="btn" data-go="1" ${i < photos.length - 1 ? "" : "disabled"}>→</button>
+        <button class="btn" data-x>✕</button>
+      </div>`;
+  };
+  const go = n => { const j = i + n; if (j >= 0 && j < photos.length) { i = j; draw(); } };
+  d.addEventListener("keydown", e => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); });
+  d.querySelector(".lb").onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.go) return go(+b.dataset.go);
+    if ("x" in b.dataset) return d.close();
+    if ("del" in b.dataset) {
+      const p = photos[i];
+      if (!confirm(t("confirmDel"))) return;
+      const ok = await withBusy(b, async () => {
+        const list = (await readRepoJson("photos/list.json")).filter(x => x.id !== p.id);
+        await commitFiles("Delete photo", [{ path: p.src, remove: true }, { path: "photos/list.json", text: jsonText(list) }]);
+        LISTS.photos = LISTS.photos.filter(x => x.id !== p.id);
+      });
+      if (ok) { d.close(); toast(t("deleted")); viewPhotos(); }
+    }
+  };
+  draw();
+}
+
+// 上传前在浏览器里缩小到最长边 2000px 并转成 JPEG（同时去掉照片里的拍摄地点等信息）
+async function shrinkPhoto(file, max = 2000) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
+  if (!blob) throw new Error("encode");
+  return { blob, w: c.width, h: c.height };
+}
+
+function photoForm() {
+  const d = openModal(`
+    <h3>${t("addPhoto")}</h3>
+    <label>${t("fPhotos")}<input class="field" type="file" id="p-files" accept="image/*" multiple></label>
+    <div class="thumbs" id="p-thumbs"></div>
+    <label>${t("fCaption")}<input class="field" id="p-cap"></label>
+    <label>${t("fDate")}<input class="field" type="date" id="p-date" value="${today()}"></label>
+    ${otherFields(`<label>${t("fCaption")}<input class="field" id="p-cap2"></label>`)}
+    <div class="cta"><button class="btn primary" id="p-pub">${t("publish")}</button><button class="btn" data-close>${t("cancel")}</button></div>`);
+  const q = s => d.querySelector(s);
+  q("#p-files").onchange = e => {
+    q("#p-thumbs").innerHTML = [...e.target.files].map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join("");
+  };
+  q("#p-pub").onclick = async e => {
+    const files = [...q("#p-files").files];
+    if (!files.length) return toast(t("needPhotos"));
+    const date = q("#p-date").value || today();
+    const caption = bilingual(q("#p-cap").value.trim(), q("#p-cap2").value.trim());
+    const ok = await withBusy(e.currentTarget, async () => {
+      const stamp = Date.now().toString(36), items = [], changes = [];
+      for (const [n, f] of files.entries()) {
+        let img;
+        try { img = await shrinkPhoto(f); } catch { throw new Error(t("photoBad", f.name)); }
+        const id = `${stamp}-${n}`, src = `photos/img/${date}-${id}.jpg`;
+        items.push({ id, date, src, w: img.w, h: img.h, caption, _url: URL.createObjectURL(img.blob) });
+        changes.push({ path: src, blob: img.blob });
+      }
+      const clean = items.map(({ _url, ...x }) => x);
+      const list = [...clean, ...(await readRepoJson("photos/list.json"))];
+      await commitFiles(`Add ${items.length} photo${items.length > 1 ? "s" : ""}`, [...changes, { path: "photos/list.json", text: jsonText(list) }]);
+      const old = LISTS.photos || [];
+      LISTS.photos = list.map(x => items.find(o => o.id === x.id) || old.find(o => o.id === x.id) || x);
+    });
+    if (ok) { d.close(); toast(t("published")); viewPhotos(); }
+  };
+}
+
+/* ---------- Admin (owner mode on / off) ---------- */
+function viewAdmin() {
+  app.innerHTML = `
+    <h1 class="page-title"><span class="gradient-text">${t("adminTitle")}</span></h1>
+    <div class="card admin">
+      ${isOwner() ? `<p>✅ ${t("adminOn")}</p><div class="cta"><button class="btn" id="a-off">${t("adminOff")}</button></div>` : `
+      <p>${t("adminIntro")}</p>
+      <div class="prose admin-steps">${t("adminSteps", esc(GH.owner), esc(GH.repo))}</div>
+      <input class="field" type="password" id="a-token" autocomplete="off" placeholder="${esc(t("adminPh"))}">
+      <div class="cta"><button class="btn primary" id="a-save">${t("adminSave")}</button></div>`}
+    </div>`;
+  if ($("#a-off")) $("#a-off").onclick = () => { localStorage.removeItem(TOKEN_KEY); Object.keys(LISTS).forEach(k => delete LISTS[k]); viewAdmin(); };
+  if ($("#a-save")) $("#a-save").onclick = async e => {
+    const tok = $("#a-token").value.trim(); if (!tok) return;
+    const ok = await withBusy(e.currentTarget, async () => {
+      const repo = await gh("", {}, tok);
+      if (!repo.permissions || !repo.permissions.push) throw new Error(t("adminBad"));
+      localStorage.setItem(TOKEN_KEY, tok);
+    });
+    if (ok) { Object.keys(LISTS).forEach(k => delete LISTS[k]); toast(t("adminOk")); viewAdmin(); }
+  };
+}
+
 function toast(msg) {
   let el = $(".toast");
   if (!el) { el = document.createElement("div"); el.className = "toast"; document.body.appendChild(el); }
@@ -403,6 +775,9 @@ async function route(keepScroll) {
   if (page === "blog") await viewBlog();
   else if (page === "post") await viewPost(decodeURIComponent(arg || ""));
   else if (page === "write") viewWrite();
+  else if (page === "podcast") await viewPodcast();
+  else if (page === "photos") await viewPhotos();
+  else if (page === "admin") viewAdmin();
   else await viewHome();
 }
 window.addEventListener("hashchange", () => route());
