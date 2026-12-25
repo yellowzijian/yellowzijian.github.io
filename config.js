@@ -11,17 +11,19 @@ window.SITE = {
   },
   // 网站所在的 GitHub 仓库（管理模式下「+」按钮会把内容直接发布到这里）
   github: { owner: "yellowzijian", repo: "yellowzijian.github.io", branch: "master" },
-  avatar: "avatar.jpg",              // 头像图片路径；留空则显示首字母
+  avatar: "avatar.jpg",              // 换头像最简单的办法是直接替换 avatar.jpg 这个文件；留空则显示首字母
   location: { en: "Charlotte, NC", zh: "北卡罗来纳州夏洛特" },
+  timezone: "America/New_York",      // 首页显示的当地时间；删掉这一行就不显示
+  tweedie: true,                     // 首页的 Tweedie 模拟图；不想要就改成 false
   links: [
     { label: { en: "LinkedIn", zh: "领英" }, url: "https://www.linkedin.com/in/zijian-huang-60a2076b/" },
     { label: { en: "Email",    zh: "邮箱" }, url: "mailto:yellowzijian@gmail.com" },
   ],
   // 首页卡片里的“正在做”
   now: [
-    { en: "🤖 LLM prompting for HR governance monitoring", zh: "🤖 用于人力资源治理监控的大语言模型提示词" },
-    { en: "🧮 Hybrid LLM + NLP similarity evaluation",     zh: "🧮 大语言模型与文本相似度的混合评估" },
-    { en: "📊 Tweedie models & statistical inference",     zh: "📊 Tweedie 模型与统计推断" },
+    { en: "LLM prompting for HR governance monitoring", zh: "用于人力资源治理监控的大语言模型提示词" },
+    { en: "Hybrid LLM + NLP similarity evaluation",     zh: "大语言模型与文本相似度的混合评估" },
+    { en: "Tweedie models & statistical inference",     zh: "Tweedie 模型与统计推断" },
   ],
   skills: [
     "Python", "R", "SQL", "PySpark",

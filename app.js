@@ -1,798 +1,629 @@
-/* ================= My Space — tiny SPA blog ================= */
+/* ================= 访客看到的所有页面 =================
+   owner.js    写作、发布、管理：只有网站主人用到时才下载
+   tweedie.js  首页的模拟图：滚动到附近时才下载            */
 const S = window.SITE;
+const V = document.currentScript.src.split("?")[1] || "";
+const root = document.documentElement;
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const app = $("#app");
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const DRAFT_KEY = "myspace-draft";
-const LOCAL_KEY = "myspace-local-posts";
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { console.warn(e); } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { console.warn(e); } },
+};
+const LOCAL_KEY = "myspace-local-posts", TOKEN_KEY = "gh-token";
+const isOwner = () => !!store.get(TOKEN_KEY) && !!S.github?.repo;
 
-/* ---------- Language ---------- */
-let LANG = localStorage.getItem("lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
-// 取出当前语言的内容：{ en, zh } 对象取对应语言，普通字符串原样返回
-const L = v => (v && typeof v === "object" && !Array.isArray(v) && ("en" in v || "zh" in v)) ? (v[LANG] ?? v.en ?? v.zh ?? "") : (v ?? "");
+/* ---------- 语言 ---------- */
+let LANG = root.dataset.lang === "zh" ? "zh" : "en";
+// { en, zh } 取当前语言，没有就退回另一种；普通字符串原样返回
+const L = v => (v && typeof v === "object") ? (v[LANG] ?? v.en ?? v.zh ?? "") : (v ?? "");
+// 只取当前语言，没有就是空
+const strict = v => (v && typeof v === "object") ? (v[LANG] || "") : (v || "");
 const T = {
   en: {
-    podcast: "Podcast", photos: "Photos",
-    podSub: n => `Voice notes and conversations · ${n} ${n === 1 ? "episode" : "episodes"}`, podEmpty: "No episodes yet — stay tuned 🎙",
-    photoSub: n => `Moments from everyday life · ${n} ${n === 1 ? "photo" : "photos"}`, photoEmpty: "No photos yet 📷",
-    addPost: "New post", addEp: "New episode", addPhoto: "Add photos",
-    fAudio: "Audio file", fRecord: "● Record", fStop: "■ Stop", fRecHint: "or record right here", fRecorded: "Recording ready",
-    fTitle: "Title", fDesc: "Notes (Markdown supported)", fDate: "Date", fCaption: "Caption (optional)", fPhotos: "Choose photos",
-    fOther: "Chinese version (optional)", fOtherHint: "Shown only when the site is switched to Chinese.",
-    publish: "Publish", cancel: "Cancel", publishing: "Publishing…", published: "Published — live on the site in about a minute",
-    needAudio: "Choose an audio file or record one first", needPhotos: "Choose at least one photo", tooBig: "File is too large (max 40 MB)",
-    micDenied: "Cannot access the microphone", photoBad: n => `Could not read ${n}`,
-    del: "Delete", confirmDel: "Delete this from the site?", deleted: "Deleted", failed: m => `Failed: ${m}`,
-    wPublish: "🚀 Publish to the site",
-    admin: "Admin", adminTitle: "Owner mode",
-    adminIntro: "This page is for the site owner. With owner mode on, a + button appears on the Blog, Podcast and Photos pages so you can publish straight from the browser.",
-    adminSteps: (o, r) => `<ol><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens → Generate new token</a>.</li><li>Repository access: <b>Only select repositories</b> → <code>${o}/${r}</code>.</li><li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li><li>Generate the token and paste it below.</li></ol><p>The token is stored only in this browser. It is never uploaded to the site.</p>`,
-    adminPh: "Paste your GitHub token", adminSave: "Save & verify", adminOk: "Verified — owner mode is on",
-    adminOn: "Owner mode is on in this browser. The + buttons are now visible.", adminOff: "Turn off owner mode",
-    adminBad: "This token cannot write to the repository",
-    home: "Home", blog: "Blog", themeToggle: "Toggle theme", langToggle: "Switch language",
-    footer: "Built with ♥ · Markdown powered",
-    welcome: "Welcome", hi: "Hi, I'm ", hiEnd: ".",
-    readBlog: "Read the blog →", experience: "Experience", education: "Education", skills: "Skills", now: "Now",
-    posts: "Posts", postsSub: (n, t) => `${n === 1 ? "post" : "posts"} · ${t} ${t === 1 ? "tag" : "tags"}`,
-    localTime: "Local time", links: "Links", latest: "Latest post", read: "Read →", noPosts: "No posts yet",
-    roles: n => `${n} roles`, recent: "Recent posts", all: "All →", emptyHome: "No posts yet — stay tuned ✨",
-    blogTitle: "Blog", blogSub: n => `Ideas, notes and research · ${n} ${n === 1 ? "post" : "posts"}`,
-    search: "🔍 Search titles and content…", noMatch: "No matching posts",
-    min: n => `${n} min`, minRead: n => `${n} min read`, localDraft: "Local draft",
-    notFound: "Post not found", backBlog: "← Back to blog", prev: "← Previous", next: "Next →",
-    wTitle: "Editor", wSub: "Write Markdown on the left, live preview on the right. Drafts are saved in your browser.",
-    wPhTitle: "Post title", wPhTags: "Tags, comma separated: statistics, notes", wPhSummary: "One-line summary (optional)",
-    wBody: "## Start writing\n\nSupports **Markdown**, code blocks, tables and math:\n\n$$\n\\hat\\beta = \\arg\\min_\\beta \\sum_i \\ell(y_i, x_i^\\top\\beta)\n$$\n",
-    wDl: "⬇ Download .md file (to publish)", wLocal: "👁 Preview on this device", wClear: "🗑 Clear draft",
-    wHint: "<b>How to publish:</b> click “Download .md” → put the file in the <code>posts/</code> folder → add its name to <code>posts/list.json</code> → refresh. English posts are named <code>xxx.en.md</code>.",
-    needTitle: "Add a title first", downloaded: n => `Downloaded ${n} (file name copied — paste it into list.json)`,
-    localDone: "Published locally (visible in this browser only)", confirmClear: "Clear the draft?",
+    skip: "Skip to content", menu: "Main menu", langToggle: "Language", themeToggle: "Switch between dark and light",
+    home: "Home", blog: "Blog", podcast: "Podcast", photos: "Photos", admin: "Admin",
+    hi: "Hi, I'm ", hi2: "", hiEnd: ".", clock: x => `${x} local time`, readBlog: "Read the blog",
+    experience: "Experience", education: "Education", skills: "Skills", now: "Now",
+    simTitle: "The Tweedie distribution, simulated live",
+    simText: "Many exact zeros, then a long right tail: the shape of insurance claims. Drag p and μ to reshape it.",
+    simPost: "Read my notes",
+    recent: "Recent posts", all: "All posts", noPosts: "No posts yet.",
+    blogSub: n => "Ideas, notes and research" + (n ? ` · ${n} ${n === 1 ? "post" : "posts"}` : ""),
+    search: "Search titles and content", noMatch: "No matching posts.", found: n => `${n} ${n === 1 ? "post" : "posts"} found`,
+    min: n => `${n} min`, minRead: n => `${n} min read`, localDraft: "Only on this device",
+    notFound: "This post doesn't exist or has been removed.", backBlog: "Back to blog", prev: "Older", next: "Newer",
+    twin: "Also available in Chinese", noTwin: "This post isn't available in English yet",
+    podSub: n => "Voice notes and conversations" + (n ? ` · ${n} ${n === 1 ? "episode" : "episodes"}` : ""), podEmpty: "No episodes yet.",
+    photoSub: n => "Moments from everyday life" + (n ? ` · ${n} ${n === 1 ? "photo" : "photos"}` : ""), photoEmpty: "No photos yet.", photoN: n => `Photo ${n}`,
+    prevPhoto: "Previous photo", nextPhoto: "Next photo", close: "Close",
+    addPost: "New post", addEp: "New episode", addPhoto: "Add photos", edit: "Edit", del: "Delete", writeTwin: "Write the Chinese version",
+    ownerEmpty: "Use the + button to add the first one.",
+    loadFail: "This page couldn't load. Check your connection and try again.", retry: "Try again",
+    confirmLeave: "Discard what you entered?",
   },
   zh: {
-    podcast: "播客", photos: "照片",
-    podSub: n => `语音与随想 · 共 ${n} 期`, podEmpty: "还没有节目，敬请期待 🎙",
-    photoSub: n => `日常生活的一些瞬间 · 共 ${n} 张`, photoEmpty: "还没有照片 📷",
-    addPost: "写新文章", addEp: "添加节目", addPhoto: "添加照片",
-    fAudio: "音频文件", fRecord: "● 录音", fStop: "■ 停止", fRecHint: "或直接在这里录音", fRecorded: "录音已就绪",
-    fTitle: "标题", fDesc: "内容简介（支持 Markdown）", fDate: "日期", fCaption: "说明文字（可选）", fPhotos: "选择照片",
-    fOther: "英文版本（可选）", fOtherHint: "只在网站切换到英文时显示。",
-    publish: "发布", cancel: "取消", publishing: "正在发布…", published: "已发布，约 1 分钟后在线上生效",
-    needAudio: "先选择音频文件或录一段音", needPhotos: "至少选择一张照片", tooBig: "文件太大（最大 40 MB）",
-    micDenied: "无法使用麦克风", photoBad: n => `无法读取 ${n}`,
-    del: "删除", confirmDel: "确定从网站上删除吗？", deleted: "已删除", failed: m => `失败：${m}`,
-    wPublish: "🚀 发布到网站",
-    admin: "管理", adminTitle: "管理模式",
-    adminIntro: "这个页面只给网站主人用。开启管理模式后，博客、播客、照片页面会出现「+」按钮，可以直接在浏览器里发布内容。",
-    adminSteps: (o, r) => `<ol><li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens → Generate new token</a>。</li><li>Repository access 选 <b>Only select repositories</b> → <code>${o}/${r}</code>。</li><li>Permissions → Repository permissions → <b>Contents: Read and write</b>。</li><li>生成令牌后粘贴到下面。</li></ol><p>令牌只保存在这个浏览器里，不会上传到网站。</p>`,
-    adminPh: "粘贴你的 GitHub 令牌", adminSave: "保存并验证", adminOk: "验证成功，管理模式已开启",
-    adminOn: "此浏览器已开启管理模式，现在可以看到各页面的「+」按钮。", adminOff: "退出管理模式",
-    adminBad: "这个令牌没有写入仓库的权限",
-    home: "首页", blog: "博客", themeToggle: "切换主题", langToggle: "切换语言",
-    footer: "用 ♥ 构建 · 由 Markdown 驱动",
-    welcome: "欢迎来访", hi: "你好，我是", hiEnd: "。",
-    readBlog: "阅读博客 →", experience: "工作经历", education: "教育背景", skills: "专业技能", now: "正在做",
-    posts: "文章", postsSub: (n, t) => `篇 · ${t} 个标签`,
-    localTime: "本地时间", links: "链接", latest: "最新文章", read: "阅读 →", noPosts: "还没有文章",
-    roles: n => `${n} 段经历`, recent: "最近更新", all: "全部 →", emptyHome: "还没有文章，敬请期待 ✨",
-    blogTitle: "博客", blogSub: n => `想法、笔记与研究记录 · 共 ${n} 篇`,
-    search: "🔍 搜索标题、内容…", noMatch: "没有匹配的文章",
-    min: n => `${n} 分钟`, minRead: n => `${n} 分钟阅读`, localDraft: "本地草稿",
-    notFound: "文章不存在", backBlog: "← 返回博客", prev: "← 上一篇", next: "下一篇 →",
-    wTitle: "写作", wSub: "左边写 Markdown，右边实时预览。草稿自动保存在浏览器中。",
-    wPhTitle: "文章标题", wPhTags: "标签，用逗号分隔：统计, 随笔", wPhSummary: "一句话摘要（可选）",
-    wBody: "## 开始写作\n\n支持 **Markdown**、代码块、表格和数学公式：\n\n$$\n\\hat\\beta = \\arg\\min_\\beta \\sum_i \\ell(y_i, x_i^\\top\\beta)\n$$\n",
-    wDl: "⬇ 下载 .md 文件（正式发布）", wLocal: "👁 先在本机预览发布", wClear: "🗑 清空草稿",
-    wHint: "<b>如何正式发布：</b>点击「下载 .md」→ 把文件放进 <code>posts/</code> 文件夹 → 在 <code>posts/list.json</code> 里加上文件名 → 刷新页面即可。英文文章的文件名写成 <code>xxx.en.md</code>。",
-    needTitle: "先写个标题吧", downloaded: n => `已下载 ${n}（文件名已复制，粘贴进 list.json）`,
-    localDone: "已在本机发布（仅此浏览器可见）", confirmClear: "确定清空草稿？",
+    skip: "跳到正文", menu: "主菜单", langToggle: "语言", themeToggle: "切换深色和浅色",
+    home: "首页", blog: "博客", podcast: "播客", photos: "照片", admin: "管理",
+    hi: "你好，", hi2: "我是", hiEnd: "。", clock: x => `当地时间 ${x}`, readBlog: "阅读博客",
+    experience: "工作经历", education: "教育背景", skills: "专业技能", now: "正在做",
+    simTitle: "Tweedie 分布实时模拟",
+    simText: "大量恰好为零的值，再加一条长长的右尾：保险理赔数据就长这样。拖动 p 和 μ，看形状怎么变。",
+    simPost: "阅读我的笔记",
+    recent: "最近更新", all: "全部文章", noPosts: "还没有文章。",
+    blogSub: n => "想法、笔记与研究记录" + (n ? ` · 共 ${n} 篇` : ""),
+    search: "搜索标题和内容", noMatch: "没有匹配的文章。", found: n => `找到 ${n} 篇`,
+    min: n => `${n} 分钟`, minRead: n => `${n} 分钟读完`, localDraft: "仅此设备可见",
+    notFound: "这篇文章不存在或已删除。", backBlog: "返回博客", prev: "上一篇", next: "下一篇",
+    twin: "这篇也有英文版", noTwin: "这篇文章还没有中文版",
+    podSub: n => "语音与随想" + (n ? ` · 共 ${n} 期` : ""), podEmpty: "还没有节目。",
+    photoSub: n => "日常生活的一些瞬间" + (n ? ` · 共 ${n} 张` : ""), photoEmpty: "还没有照片。", photoN: n => `第 ${n} 张照片`,
+    prevPhoto: "上一张", nextPhoto: "下一张", close: "关闭",
+    addPost: "写新文章", addEp: "添加节目", addPhoto: "添加照片", edit: "编辑", del: "删除", writeTwin: "写英文版",
+    ownerEmpty: "点右上角的「+」添加第一条。",
+    loadFail: "页面没有加载出来，请检查网络后重试。", retry: "重试",
+    confirmLeave: "放弃已经填写的内容吗？",
   },
 };
 const t = (k, ...a) => { const v = T[LANG][k]; return typeof v === "function" ? v(...a) : v; };
 const locale = () => (LANG === "zh" ? "zh-CN" : "en-US");
 
-/* ---------- Theme ---------- */
-const root = document.documentElement;
-root.dataset.theme = localStorage.getItem("theme") || "dark";
-$("#theme-toggle").onclick = () => {
-  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-  localStorage.setItem("theme", root.dataset.theme);
+/* ---------- 顶栏和页脚 ---------- */
+const linkTo = (l, cls = "") => {
+  const out = /^https?:/.test(l.url);
+  return `<a${cls && ` class="${cls}"`} href="${esc(l.url)}"${out ? ' target="_blank" rel="noopener"' : ""}>${esc(L(l.label))}${out ? ICON.out : ""}</a>`;
 };
-$("#year").textContent = new Date().getFullYear();
-
-/* ---------- Static chrome (nav / footer) ---------- */
 function applyChrome() {
-  root.lang = LANG === "zh" ? "zh-CN" : "en";
+  root.lang = locale() === "zh-CN" ? "zh-CN" : "en";
   root.dataset.lang = LANG;
-  $("#site-name").textContent = L(S.name);
-  $("#footer-name").textContent = L(S.name);
-  $("#footer-note").textContent = t("footer");
-  document.querySelectorAll("[data-link]").forEach(a => (a.textContent = t(a.dataset.link)));
-  $("#admin-link").textContent = t("admin");
+  $("#skip").textContent = t("skip");
+  $("#site-name").textContent = $("#footer-name").textContent = L(S.name);
+  $("#site-nav").setAttribute("aria-label", t("menu"));
+  $$("[data-link]").forEach(a => (a.textContent = t(a.dataset.link)));
+  $("#theme-toggle").title = t("themeToggle");
   $("#theme-toggle").setAttribute("aria-label", t("themeToggle"));
   $("#lang-toggle").setAttribute("aria-label", t("langToggle"));
-  document.querySelectorAll("#lang-toggle [data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === LANG));
+  $$("#lang-toggle button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === LANG));
+  $("#footer-links").innerHTML = S.links.map(l => linkTo(l)).join("") + `<a href="#/admin">${t("admin")}</a>`;
 }
+function setLang(next) { LANG = next; applyChrome(); }
+
+$("#year").textContent = new Date().getFullYear();
+$("#theme-toggle").onclick = () => {
+  const next = root.dataset.theme === "dark" ? "light" : "dark";
+  root.dataset.theme = next;
+  store.set("theme", next);
+  $('meta[name="theme-color"]').content = next === "light" ? "#f7f7fb" : "#0b0b12";
+};
 $("#lang-toggle").onclick = async e => {
-  const b = e.target.closest("[data-lang]");
-  const next = b ? b.dataset.lang : (LANG === "zh" ? "en" : "zh");
-  if (next === LANG) return;
-  // 如果正在看某篇文章，切到它的另一语言版本；没有就回博客列表
-  const [, page, arg] = (location.hash.slice(1) || "/").split("/");
-  let target = null;
+  const next = e.target.closest("button")?.dataset.lang;
+  if (!next || next === LANG) return;
+  store.set("lang", next);
+  // 网址里带着 ?lang= 时去掉，否则刷新后又变回去
+  if (location.search) history.replaceState(history.state, "", location.pathname + location.hash);
+  // 正在看文章就切到它的另一语言版本，没有就回博客列表
+  const { page, arg } = where();
+  let target = "", note = "";
   if (page === "post") {
-    const all = await loadPosts();
-    const cur = all.find(p => p.slug === decodeURIComponent(arg || ""));
-    const twin = cur && all.find(p => p.key === cur.key && p.lang === next);
-    target = twin ? "#/post/" + encodeURIComponent(twin.slug) : "#/blog";
-  }
-  LANG = next;
-  localStorage.setItem("lang", LANG);
-  applyChrome();
-  if (target && target !== location.hash) location.hash = target; else route(true);
+    const all = await loadPosts().catch(() => []);
+    const cur = all.find(p => p.slug === arg), twin = cur && all.find(p => p.key === cur.key && p.lang === next);
+    target = twin ? postUrl(twin) : "#/blog";
+    if (cur && !twin) note = T[next].noTwin;
+  } else if (page === "blog" && arg) target = "#/blog";
+  setLang(next);
+  if (target) location.hash = target; else route({ y: scrollY });
+  if (note) toast(note);
 };
 
-/* ---------- Owner mode: publish straight to the GitHub repo ---------- */
-const GH = S.github || {};
-const TOKEN_KEY = "gh-token";
-const token = () => localStorage.getItem(TOKEN_KEY);
-const isOwner = () => !!token() && !!GH.repo;
-const OTHER = () => (LANG === "zh" ? "en" : "zh");
-// 严格取当前语言的内容（没有就返回空，不回退到另一种语言）
-const strict = v => (v && typeof v === "object") ? (v[LANG] || "") : (v || "");
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const byDate = (a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.id || "").localeCompare(String(a.id || ""));
-
-async function gh(path, opt = {}, tok = token()) {
-  const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}${path}`, {
-    method: opt.method || "GET",
-    headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${tok}`, ...(opt.body ? { "Content-Type": "application/json" } : {}) },
-    body: opt.body ? JSON.stringify(opt.body) : undefined,
+/* ---------- 按需加载：文章用到才下载，并核对文件指纹，被改动过的文件不会运行 ---------- */
+const CDN = "https://cdn.jsdelivr.net/npm/";
+const LIBS = {
+  marked: [["marked@12.0.2/marked.min.js", "sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi"]],
+  katex: [["katex@0.16.11/dist/katex.min.js", "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg"],
+    ["katex@0.16.11/dist/katex.min.css", "sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+"]],
+  hljs: [["@highlightjs/cdn-assets@11.9.0/highlight.min.js", "sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp"],
+    ["@highlightjs/cdn-assets@11.9.0/styles/github-dark.min.css", "sha384-wH75j6z1lH97ZOpMOInqhgKzFkAInZPPSPlZpYKYTOqsaizPvhQZmAtLcPKXpLyH"]],
+};
+function loadFile(url, integrity) {
+  return new Promise((ok, fail) => {
+    const css = url.endsWith(".css");
+    const el = css ? Object.assign(document.createElement("link"), { rel: "stylesheet", href: url }) : Object.assign(document.createElement("script"), { src: url });
+    if (integrity) { el.integrity = integrity; el.crossOrigin = "anonymous"; }
+    const bad = why => { clearTimeout(timer); el.remove(); fail(new Error(`${why}: ${url}`)); };
+    const timer = setTimeout(() => bad("timeout"), 12000);
+    el.onload = () => { clearTimeout(timer); ok(); };
+    el.onerror = () => bad("cannot load");
+    document.head.append(el);
   });
-  if (!r.ok) {
-    const e = new Error(`GitHub ${r.status}: ${(await r.json().catch(() => ({}))).message || r.statusText}`);
-    e.status = r.status; throw e;
-  }
-  return r.status === 204 ? null : r.json();
 }
-async function toBase64(blob) {
-  const buf = new Uint8Array(await blob.arrayBuffer());
-  let s = "";
-  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-// 读取仓库里最新的 JSON 列表（不经过网页缓存）
-async function readRepoJson(path) {
-  try {
-    const f = await gh(`/contents/${path}?ref=${GH.branch}`);
-    const bytes = Uint8Array.from(atob(f.content.replace(/\s/g, "")), c => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes));
-  } catch (e) { if (e.status === 404) return []; throw e; }
-}
-// 一次提交里新增 / 修改 / 删除多个文件：changes = [{ path, text } | { path, blob } | { path, remove: true }]
-async function commitFiles(message, changes) {
-  const parent = (await gh(`/git/ref/heads/${GH.branch}`)).object.sha;
-  const base = (await gh(`/git/commits/${parent}`)).tree.sha;
-  const tree = [];
-  for (const c of changes) {
-    if (c.remove) { tree.push({ path: c.path, mode: "100644", type: "blob", sha: null }); continue; }
-    const content = await toBase64(c.blob || new Blob([c.text]));
-    const blob = await gh("/git/blobs", { method: "POST", body: { content, encoding: "base64" } });
-    tree.push({ path: c.path, mode: "100644", type: "blob", sha: blob.sha });
-  }
-  const newTree = await gh("/git/trees", { method: "POST", body: { base_tree: base, tree } });
-  const commit = await gh("/git/commits", { method: "POST", body: { message, tree: newTree.sha, parents: [parent] } });
-  await gh(`/git/refs/heads/${GH.branch}`, { method: "PATCH", body: { sha: commit.sha } });
-}
-const jsonText = v => JSON.stringify(v, null, 2) + "\n";
+const jobs = {};
+const once = (key, start) => (jobs[key] ??= start().catch(e => { delete jobs[key]; throw e; }));
+const need = name => once(name, () => Promise.all(LIBS[name].map(([file, hash]) => loadFile(CDN + file, hash))));
+const ownerTools = () => once("owner", () => loadFile(`owner.js?${V}`));
 
-// 播客 / 照片的列表：主人直接读仓库（永远最新），访客读网页上的 list.json
-const LISTS = {};
-async function loadList(dir) {
-  if (LISTS[dir]) return LISTS[dir];
-  let list = null;
-  if (isOwner()) { try { list = await readRepoJson(`${dir}/list.json`); } catch (e) { console.warn(e); } }
-  if (!list) { try { list = await (await fetch(`${dir}/list.json`, { cache: "no-store" })).json(); } catch { list = []; } }
-  return (LISTS[dir] = Array.isArray(list) ? list : []);
+async function getText(url) {
+  const r = await fetch(url, { cache: "no-cache" });
+  if (!r.ok) throw Object.assign(new Error(`${r.status} ${url}`), { status: r.status });
+  return r.text();
 }
 
-/* ---------- Small UI helpers ---------- */
-const addBtn = (id, label) => isOwner() ? `<button class="add-btn" id="${id}" title="${esc(label)}" aria-label="${esc(label)}">+</button>` : "";
-const delBtn = (attrs = "") => isOwner() ? `<button class="del-btn" ${attrs} title="${esc(t("del"))}" aria-label="${esc(t("del"))}">🗑</button>` : "";
-function openModal(html) {
-  const d = document.createElement("dialog");
-  d.className = "modal";
-  d.innerHTML = html;
-  document.body.appendChild(d);
-  d.addEventListener("close", () => d.remove());
-  d.addEventListener("click", e => { if (e.target === d) d.close(); });
-  d.querySelectorAll("[data-close]").forEach(b => (b.onclick = () => d.close()));
-  d.showModal();
-  return d;
-}
-// 发布按钮：执行期间禁用并显示“正在发布…”，失败时提示原因
-async function withBusy(btn, fn) {
-  const label = btn.textContent;
-  btn.disabled = true; btn.textContent = t("publishing");
-  try { await fn(); return true; }
-  catch (e) { console.error(e); toast(t("failed", e.message)); return false; }
-  finally { btn.disabled = false; btn.textContent = label; }
-}
-const otherFields = inner => `<details class="other-lang"><summary>${t("fOther")}</summary><p class="hint" style="margin:8px 0">${t("fOtherHint")}</p>${inner}</details>`;
-const bilingual = (cur, other) => ({ [LANG]: cur, ...(other ? { [OTHER()]: other } : {}) });
-const fmtDuration = s => (Number.isFinite(s) && s > 0) ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "";
-
-/* ---------- Markdown (+ front matter, + KaTeX math) ---------- */
+/* ---------- Markdown（含开头信息、数学公式、代码高亮） ---------- */
+const unquote = v => v.replace(/^(["'])(.*)\1$/, "$2");
 function parseFrontMatter(raw) {
-  const m = raw.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
+  raw = raw.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  const m = raw.match(/^---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/);
   const meta = {};
   if (!m) return { meta, body: raw };
   m[1].split("\n").forEach(line => {
     const i = line.indexOf(":");
     if (i < 0) return;
     const k = line.slice(0, i).trim();
-    let v = line.slice(i + 1).trim().replace(/^["']|["']$/g, "");
-    if (k === "tags") v = v.replace(/^\[|\]$/g, "").split(",").map(t => t.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    let v = unquote(line.slice(i + 1).trim());
+    if (k === "tags") v = v.replace(/^\[|\]$/g, "").split(/[,，]/).map(x => unquote(x.trim())).filter(Boolean);
     meta[k] = v;
   });
   return { meta, body: raw.slice(m[0].length) };
 }
-
-function renderMarkdown(md) {
+function mdToHtml(md) {
   const maths = [];
-  // protect math outside of code fences / inline code
-  const parts = md.split(/(```[\s\S]*?```|`[^`\n]*`)/g);
-  md = parts.map((p, i) => {
-    if (i % 2) return p;
-    return p
-      .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => (maths.push([t, true]), `@@MATH${maths.length - 1}@@`))
-      .replace(/(^|[^\\$])\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, (_, pre, t) => (maths.push([t, false]), `${pre}@@MATH${maths.length - 1}@@`));
-  }).join("");
-  let html = marked.parse(md, { gfm: true, breaks: false });
-  html = html.replace(/@@MATH(\d+)@@/g, (_, i) => {
-    const [t, display] = maths[+i];
-    try { return katex.renderToString(t, { displayMode: display, throwOnError: false }); }
-    catch { return esc(t); }
-  });
-  return html;
+  const hide = (tex, block) => (maths.push({ tex, block }), `@@MATH${maths.length - 1}@@`);
+  // 先把公式换成占位符，代码里的 $ 不动
+  const text = md.split(/(```[\s\S]*?```|`[^`\n]*`)/g).map((p, i) => i % 2 ? p : p
+    .replace(/\$\$([\s\S]+?)\$\$/g, (_, x) => hide(x, true))
+    .replace(/(^|[^\\$])\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, (_, pre, x) => pre + hide(x, false))).join("");
+  return marked.parse(text, { gfm: true })
+    .replace(/<img /g, '<img loading="lazy" ')
+    .replace(/<table>/g, '<div class="table"><table>').replace(/<\/table>/g, "</table></div>")
+    .replace(/@@MATH(\d+)@@/g, (_, i) => `<span class="tex"${maths[i].block ? " data-block" : ""}>${esc(maths[i].tex.trim())}</span>`);
 }
-function highlight(el) { el.querySelectorAll("pre code").forEach(b => window.hljs && hljs.highlightElement(b)); }
+// 把 Markdown 填进 el。库加载失败时显示原文，不会空白
+async function fillProse(el, md, before = "") {
+  const my = (el.turn = (el.turn || 0) + 1);
+  try { await need("marked"); }
+  catch (e) { console.warn(e); el.innerHTML = `${before}<div class="plain">${esc(md)}</div>`; return; }
+  const html = before + mdToHtml(md);
+  // 有公式时最多等公式库 1 秒，免得先看到一段代码，再整段跳动
+  if (html.includes('class="tex"')) await Promise.race([need("katex").catch(() => {}), new Promise(ok => setTimeout(ok, 1000))]);
+  if (el.turn !== my) return;         // 等待时内容又改了，用新的那份
+  el.innerHTML = html;
+  const tex = $$(".tex", el), code = $$("pre code", el);
+  await Promise.allSettled([
+    tex.length && need("katex").then(() => tex.forEach(x => katex.render(x.textContent, x, { displayMode: "block" in x.dataset, throwOnError: false }))),
+    code.length && need("hljs").then(() => code.forEach(x => hljs.highlightElement(x))),
+  ]);
+}
 
-const minutes = body => Math.max(1, Math.round((body.replace(/\s/g, "").length / 400) + body.split(/\s+/).length / 250));
+/* ---------- 日期、时长、摘要 ---------- */
 // 只取日期部分并按本地时区解析，避免不同时区显示成前一天
 const fmtDate = d => {
-  if (!d) return "";
-  const m = String(d).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  const dt = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d);
-  return dt.toLocaleDateString(locale(), { year: "numeric", month: "short", day: "numeric" });
+  const m = String(d || "").match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(locale(), { year: "numeric", month: "short", day: "numeric" }) : esc(d || "");
+};
+const time = d => d ? `<time datetime="${esc(String(d).slice(0, 10))}">${fmtDate(d)}</time>` : "";
+const fmtDuration = s => (Number.isFinite(s) && s > 0) ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "";
+const byDate = (a, b) => (+new Date(b.date) || 0) - (+new Date(a.date) || 0) || String(b.id || "").localeCompare(String(a.id || ""));
+// 中文按每分钟 400 字、英文按每分钟 230 词估算
+const minutes = body => {
+  const text = body.replace(/```[\s\S]*?```/g, " "), han = /[\u3400-\u9fff]/g;
+  return Math.max(1, Math.round((text.match(han) || []).length / 400 + (text.replace(han, " ").match(/[\w'’-]+/g) || []).length / 230));
+};
+const excerpt = body => {
+  const s = body.replace(/```[\s\S]*?```|\$\$[\s\S]*?\$\$|!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "").replace(/[*`$|]/g, "").replace(/\s+/g, " ").trim();
+  return s.length > 110 ? s.slice(0, 110) + "…" : s;
 };
 
-/* ---------- Load posts ---------- */
-// 每篇文章属于一种语言：front matter 里写 lang: en / zh，
-// 或文件名以 .en.md / .zh.md 结尾；都没有则视为中文。
+/* ---------- 内容 ---------- */
+// 每篇文章属于一种语言：开头写 lang: en / zh，或文件名以 .en.md / .zh.md 结尾；都没有则视为中文
+function toPost(file, raw) {
+  const { meta, body } = parseFrontMatter(raw);
+  const slug = file.replace(/\.md$/, ""), suffix = (slug.match(/\.(en|zh)$/) || [])[1];
+  return { ...meta, slug, key: slug.replace(/\.(en|zh)$/, ""), lang: meta.lang || suffix || "zh", tags: meta.tags || [], body };
+}
+const urlPath = p => p.split("/").map(encodeURIComponent).join("/");
+const postUrl = p => "#/post/" + encodeURIComponent(p.slug);
 let POSTS = null;
-async function loadPosts() {
-  if (POSTS) return POSTS;
-  let files = [];
-  try {
-    files = await (await fetch("posts/list.json", { cache: "no-store" })).json();
-  } catch (e) {
-    console.warn("Cannot read posts/list.json — open the site through a local server (see README)", e);
+const loadPosts = async () => (POSTS ??= await once("posts", async () => {
+  const files = JSON.parse(await getText("posts/list.json"));
+  const site = await Promise.all(files.map(f => getText("posts/" + urlPath(f)).then(raw => toPost(f, raw), e => console.warn(e))));
+  const local = JSON.parse(store.get(LOCAL_KEY) || "[]").map(p => ({ lang: "zh", key: p.slug, tags: [], ...p, local: true }));
+  return [...local, ...site.filter(p => p && !/^true\b/i.test(p.draft || ""))].sort(byDate);
+}));
+
+// 播客 / 照片列表：主人直接读仓库（永远最新），访客读网页上的 list.json
+const LISTS = {};
+async function loadList(dir) {
+  if (LISTS[dir]) return LISTS[dir];
+  if (isOwner()) {
+    try { await ownerTools(); return (LISTS[dir] = await readRepoJson(`${dir}/list.json`)); }
+    catch (e) { console.warn(e); if (e.status === 401) toast(e.message, 7000); }
   }
-  const loaded = await Promise.all(files.map(async f => {
-    try {
-      const raw = await (await fetch("posts/" + f, { cache: "no-store" })).text();
-      const { meta, body } = parseFrontMatter(raw);
-      const slug = f.replace(/\.md$/, "");
-      const suffix = (slug.match(/\.(en|zh)$/) || [])[1];
-      return { slug, ...meta, key: slug.replace(/\.(en|zh)$/, ""), lang: meta.lang || suffix || "zh", tags: meta.tags || [], body };
-    } catch { return null; }
-  }));
-  const local = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]").map(p => ({ lang: "zh", key: p.slug, ...p, local: true }));
-  POSTS = [...local, ...loaded.filter(Boolean)]
-    .filter(p => p.draft !== "true")
-    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  return POSTS;
+  let list = [];
+  try { list = JSON.parse(await getText(`${dir}/list.json`)); } catch (e) { if (e.status !== 404) throw e; }
+  return (LISTS[dir] = list);
 }
-const langPosts = async () => (await loadPosts()).filter(p => p.lang === LANG);
+// 刚发布的文件要等一分钟才上线，这期间先用浏览器里的那份
+const FRESH = new Map();
+const media = path => esc(FRESH.get(path) || path);
 
-/* ---------- Views ---------- */
-function postCard(p, i = 0) {
-  const cover = p.cover ? `<div class="cover" style="background-image:url('${esc(p.cover)}')"></div>` : "";
-  return `<a class="card post-card" href="#/post/${encodeURIComponent(p.slug)}" style="animation-delay:${i * 60}ms">
-    ${cover}
-    <div class="meta"><span>${fmtDate(p.date)}</span><span>·</span><span>${t("min", minutes(p.body))}</span>${p.local ? `<span class="chip">${t("localDraft")}</span>` : ""}</div>
-    <h4>${esc(p.title || p.slug)}</h4>
-    <p>${esc(p.summary || p.body.replace(/[#>*`$\-\[\]()!]/g, "").slice(0, 110) + "…")}</p>
-    <div class="meta">${p.tags.map(t => `<span class="chip">#${esc(t)}</span>`).join("")}<span style="margin-left:auto" class="arrow">→</span></div>
+/* ---------- 界面小部件 ---------- */
+const svg = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  pin: svg('<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/>'),
+  edit: svg('<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>'),
+  out: svg('<path d="M7 17L17 7M8.5 7H17v8.5"/>'),
+  back: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  next: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  again: svg('<path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/>'),
+  del: svg('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>'),
+};
+const addBtn = label => isOwner() ? `<button class="add-btn" type="button" title="${esc(label)}" aria-label="${esc(label)}">+</button>` : "";
+const tool = act => `<button class="tool" type="button" data-act="${act}" title="${esc(t(act))}" aria-label="${esc(t(act))}">${ICON[act]}</button>`;
+const tools = () => isOwner() ? `<span class="tools">${tool("edit")}${tool("del")}</span>` : "";
+const pageHead = (title, sub, add) => `<div class="page-head"><h1><span class="gradient-text">${esc(title)}</span></h1>${addBtn(add)}</div><p class="muted">${sub}</p>`;
+const empty = msg => `<p class="empty">${msg}${isOwner() ? `<br>${t("ownerEmpty")}` : ""}</p>`;
+
+function openModal(html, { form = false } = {}) {
+  const d = document.createElement("dialog");
+  d.className = "modal";
+  d.innerHTML = html;
+  document.body.append(d);
+  // 表单里填过东西（或录过音）就先确认再关，避免误触丢内容
+  const leave = () => { if (!d.dirty || confirm(t("confirmLeave"))) d.close(); };
+  if (form) d.addEventListener("input", () => (d.dirty = true));
+  d.addEventListener("cancel", e => { if (e.target === d) { e.preventDefault(); leave(); } });
+  d.addEventListener("click", e => {
+    if (e.target.closest("[data-close]")) return leave();
+    if (form || e.target !== d) return;
+    const r = d.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+  });
+  d.addEventListener("close", () => d.remove());
+  d.showModal();
+  return d;
+}
+function toast(msg, ms = 3200) {
+  let el = $("#toast");
+  if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); }
+  ($$("dialog[open]").pop() || document.body).append(el);   // 弹窗开着时放进弹窗里，否则会被盖住
+  el.classList.remove("show");
+  void el.offsetWidth;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el.timer);
+  el.timer = setTimeout(() => el.classList.remove("show"), ms);
+}
+
+/* ---------- 首页 ---------- */
+const postCard = (p, i = 0) => `
+  <a class="card post-card" href="${postUrl(p)}" style="--i:${i}">
+    ${p.cover ? `<img class="cover" src="${esc(p.cover)}" alt="" loading="lazy">` : ""}
+    <span class="meta">${time(p.date)}<span>${t("min", minutes(p.body))}</span>${p.local ? `<span class="chip">${t("localDraft")}</span>` : ""}</span>
+    <h3>${esc(p.title || p.slug)}</h3>
+    <p>${esc(p.summary || excerpt(p.body))}</p>
+    <span class="chips">${p.tags.map(x => `<span class="chip">${esc(x)}</span>`).join("")}</span>
   </a>`;
-}
 
-const scrollBtn = (id, label) =>
-  `<a class="btn" href="#${id}" onclick="event.preventDefault();document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${label}</a>`;
-
-async function viewHome() {
-  const posts = await langPosts();
-  const name = L(S.name), shortName = L(S.shortName) || name;
-  const initial = LANG === "zh" ? shortName.slice(0, 1) : shortName.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-  const avatar = S.avatar ? `<img class="avatar" src="${esc(S.avatar)}" alt="${esc(name)}">` : `<div class="avatar">${esc(initial)}</div>`;
-  const tagCount = new Set(posts.flatMap(p => p.tags)).size;
-  app.innerHTML = `
-  <section class="hero">
-    <span class="badge"><span class="pulse"></span> ${esc(L(S.location))} · ${t("welcome")}</span>
-    <h1>${t("hi")}<span class="gradient-text">${esc(shortName)}</span>${t("hiEnd")}<br/>${esc(L(S.title))}</h1>
-    <p>${esc(L(S.bio))}</p>
-    <div class="cta">
-      <a class="btn primary" href="#/blog">${t("readBlog")}</a>
-      ${scrollBtn("experience", "💼 " + t("experience"))}
-      ${scrollBtn("education", "🎓 " + t("education"))}
-      ${scrollBtn("about", "🛠 " + t("skills"))}
-      ${S.links.map(l => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(L(l.label))} ↗</a>`).join("")}
-    </div>
-  </section>
-
-  <section class="bento" id="about">
-    <div class="card span-2 row-2 profile" style="animation-delay:.05s">
-      <div>${avatar}</div>
-      <div>
-        <div class="name">${esc(name)}</div>
-        <div class="muted" style="margin:6px 0 16px">${esc(L(S.title))}</div>
-        <div class="chips">${S.skills.map(s => `<span class="chip">${esc(L(s))}</span>`).join("")}</div>
+function viewHome() {
+  const name = L(S.name), short = L(S.shortName) || name;
+  const initials = LANG === "zh" ? short.slice(0, 1) : short.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+  const section = id => `<a class="btn" href="#${id}" data-section="${id}">${t(id)}</a>`;
+  // 同一家公司的连续几段经历合在一起，公司名只出现一次
+  const orgs = [];
+  for (const e of S.experience) {
+    const last = orgs[orgs.length - 1];
+    if (last && L(last.name) === L(e.company)) last.items.push(e); else orgs.push({ name: e.company, place: e.location, items: [e] });
+  }
+  const cv = (org, place, items) => `
+    <div class="cv">
+      <div class="cv-org"><h3>${esc(L(org))}</h3><p class="muted">${esc(L(place))}</p></div>
+      <div>${items.map(x => `
+        <div class="cv-item">
+          <div class="cv-top"><h4>${esc(x.title)}</h4><span class="cv-date">${esc(x.date)}</span></div>
+          ${x.sub ? `<p class="muted">${esc(x.sub)}</p>` : ""}
+          ${x.points ? `<ul class="dots">${x.points.map(p => `<li>${esc(L(p))}</li>`).join("")}</ul>` : ""}
+        </div>`).join("")}
       </div>
-    </div>
-    <div class="card" style="animation-delay:.1s"><h3>${t("posts")}</h3><div class="big-num gradient-text">${posts.length}</div><div class="muted">${t("postsSub", posts.length, tagCount)}</div></div>
-    <div class="card" style="animation-delay:.15s"><h3>${t("localTime")}</h3><div class="clock" id="clock">--:--</div><div class="muted" id="date"></div></div>
-    <div class="card span-2" style="animation-delay:.2s"><h3>${t("now")}</h3><ul class="now-list">${S.now.map(n => `<li>${esc(L(n))}</li>`).join("")}</ul></div>
-    <div class="card span-2 links" style="animation-delay:.25s"><h3>${t("links")}</h3>${S.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(L(l.label))}<span>↗</span></a>`).join("")}</div>
-    <div class="card span-2" style="animation-delay:.3s; display:flex; flex-direction:column; justify-content:space-between">
-      <h3>${t("latest")}</h3>
-      ${posts[0] ? `<a href="#/post/${encodeURIComponent(posts[0].slug)}"><div style="font-size:22px;font-weight:700;letter-spacing:-.02em">${esc(posts[0].title)}</div><div class="muted">${fmtDate(posts[0].date)} · ${t("read")}</div></a>` : `<div class="muted">${t("noPosts")}</div>`}
-    </div>
-  </section>
-
-  <div class="section-head" id="experience"><h2>${t("experience")}</h2><span class="muted">${t("roles", S.experience.length)}</span></div>
-  <div class="timeline">${S.experience.map((e, i) => `
-    <div class="tl-item card" style="animation-delay:${i * 50}ms">
-      <div class="tl-head">
-        <div><div class="tl-role">${esc(L(e.role))}</div>
-        <div class="tl-co"><b>${esc(L(e.company))}</b>${L(e.team) ? ` · ${esc(L(e.team))}` : ""}</div></div>
-        <div class="tl-date">${esc(L(e.date))}<br><span class="muted">${esc(L(e.location))}</span></div>
+    </div>`;
+  return {
+    html: `
+    <section class="hero">
+      <div class="hero-text">
+        <p class="badge">${ICON.pin}<span>${esc(L(S.location))}</span><span id="clock"></span></p>
+        <h1>${t("hi")}<span class="keep">${t("hi2")}<span class="gradient-text">${esc(short)}</span>${t("hiEnd")}</span></h1>
+        <p class="hero-title">${esc(L(S.title))}</p>
+        <p class="hero-bio">${esc(L(S.bio))}</p>
+        <div class="cta">
+          <a class="btn primary" href="#/blog">${t("readBlog")}</a>
+          ${section("experience")}${section("education")}${section("skills")}
+          ${S.links.map(l => linkTo(l, "btn")).join("")}
+        </div>
       </div>
-      <ul>${e.points.map(x => `<li>${esc(L(x))}</li>`).join("")}</ul>
-    </div>`).join("")}
-  </div>
+      ${S.avatar ? `<img class="avatar" src="${esc(S.avatar)}" alt="${esc(name)}" width="640" height="640" fetchpriority="high">` : `<div class="avatar" aria-hidden="true">${esc(initials)}</div>`}
+    </section>
 
-  <div class="section-head" id="education"><h2>${t("education")}</h2></div>
-  <div class="edu-grid">${S.education.map((e, i) => `
-    <div class="card" style="animation-delay:${i * 60}ms">
-      <div class="big-num gradient-text" style="font-size:40px">${esc(L(e.date))}</div>
-      <div style="font-weight:700;font-size:18px;margin-top:10px">${esc(L(e.school))}</div>
-      <div class="muted">${esc(L(e.degree))}</div>
-      ${L(e.location) ? `<div class="muted" style="font-size:13px;margin-top:4px">${esc(L(e.location))}</div>` : ""}
-      ${L(e.note) ? `<div class="chip" style="display:inline-block;margin-top:10px">${esc(L(e.note))}</div>` : ""}
-    </div>`).join("")}
-  </div>
+    <section class="about">
+      <div class="card"><h2 class="label">${t("now")}</h2><ul class="dots">${S.now.map(n => `<li>${esc(L(n))}</li>`).join("")}</ul></div>
+      <div class="card" id="skills" tabindex="-1"><h2 class="label">${t("skills")}</h2><div class="chips">${S.skills.map(s => `<span class="chip">${esc(L(s))}</span>`).join("")}</div></div>
+      ${S.tweedie === false ? "" : `<div class="card sim">
+        <div class="sim-text"><h2>${t("simTitle")}</h2><p class="muted">${t("simText")} <a id="sim-post" class="link" hidden>${t("simPost")}</a></p></div>
+        <div id="sim"></div>
+      </div>`}
+    </section>
 
-  <div class="section-head"><h2>${t("recent")}</h2><a class="muted" href="#/blog">${t("all")}</a></div>
-  <div class="post-grid">${posts.slice(0, 3).map(postCard).join("") || `<div class="empty">${t("emptyHome")}</div>`}</div>`;
-  tickClock();
+    <section id="experience" tabindex="-1"><h2>${t("experience")}</h2>
+      ${orgs.map(o => cv(o.name, o.place, o.items.map(e => ({ title: L(e.role), date: L(e.date), sub: L(e.team), points: e.points })))).join("")}
+    </section>
+    <section id="education" tabindex="-1"><h2>${t("education")}</h2>
+      ${S.education.map(e => cv(e.school, e.location, [{ title: L(e.degree), date: L(e.date), sub: L(e.note) }])).join("")}
+    </section>
+    <section id="recent"><div class="head-row"><h2>${t("recent")}</h2><a class="link" href="#/blog">${t("all")}</a></div>
+      <div class="post-grid" id="recent-list"></div>
+    </section>`,
+    ready() {
+      tickClock();
+      startSim();
+      return loadPosts().then(all => {
+        const list = $("#recent-list"), mine = all.filter(p => p.lang === LANG);
+        if (!list) return;
+        list.innerHTML = mine.slice(0, 3).map(postCard).join("") || empty(t("noPosts"));
+        const note = mine.find(p => /tweedie/i.test(p.title || "")), a = $("#sim-post");
+        if (note && a) { a.href = postUrl(note); a.hidden = false; }
+      }).catch(e => { console.warn(e); const list = $("#recent-list"); if (list) list.innerHTML = `<p class="empty">${t("loadFail")}</p>`; });
+    },
+  };
 }
-
 let clockTimer;
 function tickClock() {
   clearInterval(clockTimer);
-  const upd = () => {
-    const c = $("#clock"); if (!c) return clearInterval(clockTimer);
-    const d = new Date();
-    c.textContent = d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-    $("#date").textContent = d.toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" });
-  };
-  upd(); clockTimer = setInterval(upd, 1000);
-}
-
-async function viewBlog() {
-  const posts = await langPosts();
-  const tags = [...new Set(posts.flatMap(p => p.tags))];
-  let active = null, q = "";
-  app.innerHTML = `
-    <div class="page-head"><h1 class="page-title"><span class="gradient-text">${t("blogTitle")}</span></h1>${addBtn("add-post", t("addPost"))}</div>
-    <p class="muted">${t("blogSub", posts.length)}</p>
-    <div class="toolbar">
-      <input class="search" id="q" placeholder="${esc(t("search"))}" />
-    </div>
-    <div class="chips" id="tags">${tags.map(t => `<button class="chip tag-btn" data-t="${esc(t)}">#${esc(t)}</button>`).join("")}</div>
-    <div class="post-grid" id="list" style="margin-top:22px"></div>`;
+  if (!S.timezone) return;
   const draw = () => {
-    const list = posts.filter(p =>
-      (!active || p.tags.includes(active)) &&
-      (!q || (p.title + p.body + (p.summary || "")).toLowerCase().includes(q)));
-    $("#list").innerHTML = list.map(postCard).join("") || `<div class="empty">${posts.length ? t("noMatch") : t("emptyHome")}</div>`;
-  };
-  if ($("#add-post")) $("#add-post").onclick = () => (location.hash = "#/write");
-  $("#q").oninput = e => { q = e.target.value.toLowerCase(); draw(); };
-  $("#tags").onclick = e => {
-    const b = e.target.closest(".tag-btn"); if (!b) return;
-    active = active === b.dataset.t ? null : b.dataset.t;
-    document.querySelectorAll(".tag-btn").forEach(x => x.classList.toggle("on", x.dataset.t === active));
-    draw();
+    const el = $("#clock");
+    if (!el) return clearInterval(clockTimer);
+    el.textContent = t("clock", new Date().toLocaleTimeString(locale(), { hour: LANG === "zh" ? "2-digit" : "numeric", minute: "2-digit", hourCycle: LANG === "zh" ? "h23" : "h12", timeZone: S.timezone }));
   };
   draw();
+  clockTimer = setInterval(draw, 15000);
+}
+function startSim() {
+  const el = $("#sim");
+  if (!el) return;
+  new IntersectionObserver((seen, io) => {
+    if (!seen.some(x => x.isIntersecting)) return;
+    io.disconnect();
+    once("sim", () => loadFile(`tweedie.js?${V}`)).then(() => el.isConnected && mountTweedie(el), e => { console.warn(e); el.remove(); });
+  }, { rootMargin: "300px" }).observe(el.closest(".sim"));
 }
 
-async function viewPost(slug) {
-  const posts = await langPosts();
-  const p = posts.find(x => x.slug === slug);
-  if (!p) { app.innerHTML = `<div class="empty"><h2>404</h2><p>${t("notFound")}</p><a class="btn" href="#/blog">${t("backBlog")}</a></div>`; return; }
-  const idx = posts.indexOf(p), prev = posts[idx + 1], next = posts[idx - 1];
-  app.innerHTML = `<div class="progress" id="progress"></div>
-  <article class="article">
-    <div style="display:flex;justify-content:space-between;align-items:center"><a class="back" href="#/blog">${t("backBlog")}</a>${p.local ? "" : delBtn('id="del-post"')}</div>
-    <div class="meta" style="margin-bottom:14px"><span>${fmtDate(p.date)}</span><span>·</span><span>${t("minRead", minutes(p.body))}</span>${p.tags.map(t => `<span class="chip">#${esc(t)}</span>`).join("")}</div>
-    <h1 class="title">${esc(p.title || p.slug)}</h1>
-    ${p.summary ? `<p class="muted" style="font-size:19px">${esc(p.summary)}</p>` : ""}
-    ${p.cover ? `<img src="${esc(p.cover)}" style="width:100%;border-radius:18px;margin-top:28px" alt="">` : ""}
-    <div class="prose">${renderMarkdown(p.body)}</div>
-    <hr style="border:0;border-top:1px solid var(--border);margin:60px 0 24px">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-      ${prev ? `<a class="card" href="#/post/${encodeURIComponent(prev.slug)}"><div class="muted">${t("prev")}</div><b>${esc(prev.title)}</b></a>` : "<div></div>"}
-      ${next ? `<a class="card" style="text-align:right" href="#/post/${encodeURIComponent(next.slug)}"><div class="muted">${t("next")}</div><b>${esc(next.title)}</b></a>` : ""}
-    </div>
-  </article>`;
-  highlight(app);
-  document.title = `${p.title} · ${L(S.name)}`;
-  if ($("#del-post")) $("#del-post").onclick = async e => {
-    if (!confirm(t("confirmDel"))) return;
-    const file = p.slug + ".md";
-    const ok = await withBusy(e.currentTarget, async () => {
-      const list = (await readRepoJson("posts/list.json")).filter(f => f !== file);
-      await commitFiles(`Delete post: ${p.title}`, [{ path: "posts/" + file, remove: true }, { path: "posts/list.json", text: jsonText(list) }]);
-      POSTS = POSTS.filter(x => x !== p);
-    });
-    if (ok) { toast(t("deleted")); location.hash = "#/blog"; }
-  };
-}
-
-function viewWrite() {
-  const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null") || {
-    title: "", date: today(), tags: "", summary: "", body: t("wBody"),
-  };
-  app.innerHTML = `
-    <h1 class="page-title"><span class="gradient-text">${t("wTitle")}</span></h1>
-    <p class="muted">${t("wSub")}</p>
-    <div class="editor-fields">
-      <input class="field" id="w-title" placeholder="${esc(t("wPhTitle"))}" value="${esc(d.title)}">
-      <input class="field" id="w-date" type="date" value="${esc(d.date)}">
-      <input class="field" id="w-tags" placeholder="${esc(t("wPhTags"))}" value="${esc(d.tags)}">
-      <input class="field" id="w-summary" placeholder="${esc(t("wPhSummary"))}" value="${esc(d.summary)}">
-    </div>
-    <div class="editor-wrap">
-      <textarea class="field" id="w-body" spellcheck="false">${esc(d.body)}</textarea>
-      <div class="card preview"><div class="prose" id="w-prev"></div></div>
-    </div>
-    <div class="cta">
-      ${isOwner() ? `<button class="btn primary" id="w-pub">${t("wPublish")}</button>` : ""}
-      <button class="btn${isOwner() ? "" : " primary"}" id="w-dl">${t("wDl")}</button>
-      <button class="btn" id="w-local">${t("wLocal")}</button>
-      <button class="btn" id="w-clear">${t("wClear")}</button>
-    </div>
-    <div class="hint">${t("wHint")}</div>`;
-  const get = () => ({
-    title: $("#w-title").value, date: $("#w-date").value, tags: $("#w-tags").value,
-    summary: $("#w-summary").value, body: $("#w-body").value,
-  });
-  let timer;
-  const update = () => {
-    const v = get();
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(v));
-    clearTimeout(timer);
-    timer = setTimeout(() => { if (!$("#w-prev")) return; $("#w-prev").innerHTML = (v.title ? `<h1>${esc(v.title)}</h1>` : "") + renderMarkdown(v.body); highlight($("#w-prev")); }, 120);
-  };
-  app.querySelectorAll(".field").forEach(f => f.addEventListener("input", update));
-  $("#w-body").addEventListener("keydown", e => {
-    if (e.key === "Tab") { e.preventDefault(); const s = e.target.selectionStart; e.target.setRangeText("  ", s, e.target.selectionEnd, "end"); update(); }
-  });
-  update();
-
-  const slugify = v => `${v.date}-${(v.title || "untitled").toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g, "-").replace(/^-|-$/g, "")}`;
-  const tagList = v => v.tags.split(/[,，]/).map(s => s.trim()).filter(Boolean);
-  const toMd = v => `---\ntitle: ${v.title}\ndate: ${v.date}\nlang: ${LANG}\ntags: [${tagList(v).join(", ")}]\nsummary: ${v.summary}\n---\n\n${v.body}\n`;
-
-  if ($("#w-pub")) $("#w-pub").onclick = async e => {
-    const v = get(); if (!v.title) return toast(t("needTitle"));
-    const slug = slugify(v) + (LANG === "en" ? ".en" : ""), file = slug + ".md";
-    const ok = await withBusy(e.currentTarget, async () => {
-      const list = await readRepoJson("posts/list.json");
-      if (!list.includes(file)) list.unshift(file);
-      await commitFiles(`Add post: ${v.title}`, [{ path: "posts/" + file, text: toMd(v) }, { path: "posts/list.json", text: jsonText(list) }]);
-      await loadPosts();
-      POSTS = [{ slug, key: slug.replace(/\.(en|zh)$/, ""), lang: LANG, title: v.title, date: v.date, summary: v.summary, tags: tagList(v), body: v.body },
-        ...POSTS.filter(x => x.slug !== slug)].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-    });
-    if (!ok) return;
-    localStorage.removeItem(DRAFT_KEY);
-    toast(t("published"));
-    location.hash = "#/post/" + encodeURIComponent(slug);
-  };
-  $("#w-dl").onclick = () => {
-    const v = get(); if (!v.title) return toast(t("needTitle"));
-    const name = slugify(v) + (LANG === "en" ? ".en" : "") + ".md";
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([toMd(v)], { type: "text/markdown" }));
-    a.download = name; a.click();
-    navigator.clipboard?.writeText(`"${name}"`).catch(() => {});
-    toast(t("downloaded", name));
-  };
-  $("#w-local").onclick = () => {
-    const v = get(); if (!v.title) return toast(t("needTitle"));
-    const local = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
-    const slug = "local-" + slugify(v);
-    const post = { slug, lang: LANG, title: v.title, date: v.date, summary: v.summary, body: v.body, tags: tagList(v) };
-    const i = local.findIndex(p => p.slug === slug);
-    i >= 0 ? (local[i] = post) : local.unshift(post);
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
-    POSTS = null; toast(t("localDone"));
-    location.hash = "#/post/" + encodeURIComponent(slug);
-  };
-  $("#w-clear").onclick = () => {
-    if (!confirm(t("confirmClear"))) return;
-    localStorage.removeItem(DRAFT_KEY); viewWrite();
+/* ---------- 博客 ---------- */
+async function viewBlog(tag) {
+  const posts = (await loadPosts()).filter(p => p.lang === LANG);
+  const tags = [...new Set(posts.flatMap(p => p.tags))];
+  let active = tags.includes(tag) ? tag : "", q = history.state?.q || "";
+  return {
+    title: t("blog"),
+    html: `${pageHead(t("blog"), t("blogSub", posts.length), t("addPost"))}
+      <input class="field search" id="q" type="search" placeholder="${esc(t("search"))}" aria-label="${esc(t("search"))}" value="${esc(q)}">
+      <div class="chips" id="tags">${tags.map(x => `<button type="button" class="chip" data-tag="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+      <p class="sr" role="status" id="found"></p>
+      <div class="post-grid" id="list"></div>`,
+    ready() {
+      const draw = () => {
+        const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+        const list = posts.filter(p => (!active || p.tags.includes(active)) && words.every(w => [p.title, p.summary, p.body, ...p.tags].join("\n").toLowerCase().includes(w)));
+        $("#list").innerHTML = list.map(postCard).join("") || (posts.length ? `<p class="empty">${t("noMatch")}</p>` : empty(t("noPosts")));
+        $("#found").textContent = q || active ? t("found", list.length) : "";
+        $$("#tags button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tag === active));
+      };
+      // 搜索词和标签记在当前网址上，看完文章点后退还在
+      const keep = () => { try { history.replaceState({ ...history.state, q }, "", active ? "#/blog/" + encodeURIComponent(active) : "#/blog"); } catch { /* 浏览器限制频率时跳过 */ } };
+      $("#q").oninput = e => { q = e.target.value; draw(); keep(); };
+      $("#tags").onclick = e => {
+        const b = e.target.closest("button");
+        if (b) { active = active === b.dataset.tag ? "" : b.dataset.tag; draw(); keep(); }
+      };
+      $(".add-btn")?.addEventListener("click", () => (location.hash = "#/write"));
+      draw();
+    },
   };
 }
 
-/* ---------- Podcast ---------- */
+async function viewPost(slug, live) {
+  need("marked").catch(() => {});   // 和文章同时下载
+  const all = await loadPosts();
+  if (!live()) return;
+  const p = all.find(x => x.slug === slug);
+  if (!p) return { title: "404", html: `<div class="empty"><h1>404</h1><p>${t("notFound")}</p><a class="btn" href="#/blog">${t("backBlog")}</a></div>` };
+  // 别人分享来的可能是另一种语言的文章：整个界面跟着文章走
+  if (p.lang !== LANG && T[p.lang]) setLang(p.lang);
+  const list = all.filter(x => x.lang === p.lang), i = list.indexOf(p), older = list[i + 1], newer = list[i - 1];
+  const twin = all.find(x => x.key === p.key && x.lang !== p.lang);
+  const near = (x, label, cls) => x ? `<a class="card ${cls}" href="${postUrl(x)}"><span class="muted">${t(label)}</span><b>${esc(x.title || x.slug)}</b></a>` : "<span></span>";
+  return {
+    title: p.title || p.slug,
+    html: `<div class="progress" id="progress"></div>
+    <article class="article">
+      <div class="head-row"><a class="link back" href="#/blog">${ICON.back}${t("backBlog")}</a>${isOwner() || p.local ? `<span class="tools">
+        ${!twin && !p.local ? `<button class="tool text" type="button" data-act="twin">${t("writeTwin")}</button>` : ""}${p.local ? "" : tool("edit")}${tool("del")}</span>` : ""}</div>
+      <h1>${esc(p.title || p.slug)}</h1>
+      ${p.summary ? `<p class="lead">${esc(p.summary)}</p>` : ""}
+      <div class="meta">${time(p.date)}<span>${t("minRead", minutes(p.body))}</span>${twin ? `<a class="link" href="${postUrl(twin)}">${t("twin")}</a>` : ""}
+        ${p.tags.map(x => `<a class="chip" href="#/blog/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>
+      ${p.cover ? `<img class="cover-full" src="${esc(p.cover)}" alt="">` : ""}
+      <div class="prose" id="prose"></div>
+      <nav class="near" aria-label="${t("blog")}">${near(older, "prev", "")}${near(newer, "next", "right")}</nav>
+    </article>`,
+    ready() {
+      $$("[data-act]").forEach(b => (b.onclick = async () => {
+        if (b.dataset.act === "edit") location.hash = "#/write/" + encodeURIComponent(p.slug);
+        else if (b.dataset.act === "twin") location.hash = "#/write/" + encodeURIComponent(p.lang === "zh" ? p.key + ".en" : p.key);
+        else { await ownerTools(); deletePost(p, b); }
+      }));
+      return fillProse($("#prose"), p.body);
+    },
+  };
+}
+
+/* ---------- 播客 ---------- */
 async function viewPodcast() {
   const eps = (await loadList("podcast")).filter(e => strict(e.title)).sort(byDate);
-  app.innerHTML = `
-    <div class="page-head"><h1 class="page-title"><span class="gradient-text">${t("podcast")}</span></h1>${addBtn("add-ep", t("addEp"))}</div>
-    <p class="muted">${t("podSub", eps.length)}</p>
-    <div class="ep-list">${eps.map((e, i) => `
-      <div class="card ep" style="animation-delay:${i * 60}ms">
-        <div class="meta"><span>${fmtDate(e.date)}</span>${fmtDuration(e.duration) ? `<span>·</span><span>${fmtDuration(e.duration)}</span>` : ""}<span style="margin-left:auto">${delBtn(`data-del="${esc(e.id)}"`)}</span></div>
-        <h4>${esc(strict(e.title))}</h4>
-        <audio controls preload="none" src="${esc(e._url || e.audio)}"></audio>
-        ${strict(e.desc) ? `<div class="prose ep-desc">${renderMarkdown(strict(e.desc))}</div>` : ""}
-      </div>`).join("") || `<div class="empty">${t("podEmpty")}</div>`}
-    </div>`;
-  highlight(app);
-  if ($("#add-ep")) $("#add-ep").onclick = episodeForm;
-  app.querySelectorAll("[data-del]").forEach(b => (b.onclick = async () => {
-    const ep = eps.find(e => e.id === b.dataset.del);
-    if (!ep || !confirm(t("confirmDel"))) return;
-    const ok = await withBusy(b, async () => {
-      const list = (await readRepoJson("podcast/list.json")).filter(e => e.id !== ep.id);
-      await commitFiles(`Delete podcast episode: ${strict(ep.title)}`, [{ path: ep.audio, remove: true }, { path: "podcast/list.json", text: jsonText(list) }]);
-      LISTS.podcast = LISTS.podcast.filter(e => e.id !== ep.id);
-    });
-    if (ok) { toast(t("deleted")); viewPodcast(); }
-  }));
-}
-
-function episodeForm() {
-  let recorded = null, recorder = null, stream = null;
-  const d = openModal(`
-    <h3>${t("addEp")}</h3>
-    <label>${t("fAudio")}<input class="field" type="file" id="e-file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm"></label>
-    <div class="rec-row"><button type="button" class="btn" id="e-rec">${t("fRecord")}</button><span class="muted" id="e-rec-state">${t("fRecHint")}</span></div>
-    <audio controls id="e-prev" hidden></audio>
-    <label>${t("fTitle")}<input class="field" id="e-title"></label>
-    <label>${t("fDesc")}<textarea class="field" id="e-desc" rows="5"></textarea></label>
-    <label>${t("fDate")}<input class="field" type="date" id="e-date" value="${today()}"></label>
-    ${otherFields(`<label>${t("fTitle")}<input class="field" id="e-title2"></label><label>${t("fDesc")}<textarea class="field" id="e-desc2" rows="3"></textarea></label>`)}
-    <div class="cta"><button class="btn primary" id="e-pub">${t("publish")}</button><button class="btn" data-close>${t("cancel")}</button></div>`);
-  const q = s => d.querySelector(s);
-  const stopStream = () => { stream && stream.getTracks().forEach(tr => tr.stop()); stream = null; };
-  d.addEventListener("close", () => { if (recorder && recorder.state !== "inactive") recorder.stop(); stopStream(); });
-  const preview = blob => { const a = q("#e-prev"); a.src = URL.createObjectURL(blob); a.hidden = false; };
-  q("#e-file").onchange = e => { const f = e.target.files[0]; if (f) { recorded = null; preview(f); } };
-  q("#e-rec").onclick = async () => {
-    if (recorder && recorder.state === "recording") return recorder.stop();
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { return toast(t("micDenied")); }
-    const chunks = [], started = Date.now();
-    recorder = new MediaRecorder(stream);
-    recorder.ondataavailable = ev => ev.data.size && chunks.push(ev.data);
-    recorder.onstop = () => {
-      clearInterval(tick); stopStream();
-      recorded = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-      recorded._seconds = (Date.now() - started) / 1000;
-      q("#e-file").value = ""; preview(recorded);
-      q("#e-rec").textContent = t("fRecord"); q("#e-rec-state").textContent = t("fRecorded");
-    };
-    const tick = setInterval(() => (q("#e-rec-state").textContent = "🔴 " + fmtDuration((Date.now() - started) / 1000 + 0.5)), 500);
-    recorder.start();
-    q("#e-rec").textContent = t("fStop"); q("#e-rec-state").textContent = "🔴 0:00";
-  };
-  q("#e-pub").onclick = async e => {
-    const btn = e.currentTarget;
-    const blob = recorded || q("#e-file").files[0];
-    const title = q("#e-title").value.trim(), date = q("#e-date").value || today();
-    if (!blob) return toast(t("needAudio"));
-    if (!title) return toast(t("needTitle"));
-    if (blob.size > 40 * 1024 * 1024) return toast(t("tooBig"));
-    const type = (blob.type || "").split(";")[0];
-    const ext = (blob.name && /\.(\w{2,5})$/.exec(blob.name)?.[1].toLowerCase())
-      || ({ "audio/webm": "webm", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/ogg": "ogg", "audio/wav": "wav" }[type]) || "webm";
-    const id = Date.now().toString(36);
-    const path = `podcast/audio/${date}-${id}.${ext}`;
-    const url = URL.createObjectURL(blob);
-    const duration = blob._seconds || await new Promise(res => {
-      const a = new Audio(); a.preload = "metadata";
-      a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(0);
-      setTimeout(() => res(0), 4000); a.src = url;
-    });
-    const item = { id, date, audio: path, title: bilingual(title, q("#e-title2").value.trim()), desc: bilingual(q("#e-desc").value.trim(), q("#e-desc2").value.trim()) };
-    if (Number.isFinite(duration) && duration > 0) item.duration = Math.round(duration);
-    const ok = await withBusy(btn, async () => {
-      const list = [item, ...(await readRepoJson("podcast/list.json"))];
-      await commitFiles(`Add podcast episode: ${title}`, [{ path, blob }, { path: "podcast/list.json", text: jsonText(list) }]);
-      const old = LISTS.podcast || [];
-      LISTS.podcast = list.map(x => x.id === id ? { ...x, _url: url } : (old.find(o => o.id === x.id) || x));
-    });
-    if (ok) { d.close(); toast(t("published")); viewPodcast(); }
+  return {
+    title: t("podcast"),
+    html: `${pageHead(t("podcast"), t("podSub", eps.length), t("addEp"))}
+      <div class="ep-list">${eps.map((e, i) => `
+        <article class="card ep" style="--i:${i}">
+          <div class="meta">${time(e.date)}${fmtDuration(e.duration) ? `<span>${fmtDuration(e.duration)}</span>` : ""}${tools()}</div>
+          <h2>${esc(strict(e.title))}</h2>
+          <audio controls preload="none" src="${media(e.audio)}"></audio>
+          ${strict(e.desc) ? `<div class="prose small" data-i="${i}"></div>` : ""}
+        </article>`).join("") || empty(t("podEmpty"))}
+      </div>`,
+    ready() {
+      $(".add-btn")?.addEventListener("click", async () => { await ownerTools(); episodeForm(); });
+      $$(".ep").forEach((card, i) => $$("[data-act]", card).forEach(b => (b.onclick = async () => {
+        await ownerTools();
+        b.dataset.act === "edit" ? episodeForm(eps[i]) : deleteEpisode(eps[i], b);
+      })));
+      return Promise.all($$(".ep .prose").map(el => fillProse(el, strict(eps[el.dataset.i].desc))));
+    },
   };
 }
 
-/* ---------- Photos ---------- */
+/* ---------- 照片 ---------- */
 async function viewPhotos() {
   const photos = [...(await loadList("photos"))].sort(byDate);
-  app.innerHTML = `
-    <div class="page-head"><h1 class="page-title"><span class="gradient-text">${t("photos")}</span></h1>${addBtn("add-photo", t("addPhoto"))}</div>
-    <p class="muted">${t("photoSub", photos.length)}</p>
-    <div class="photo-grid">${photos.map((p, i) => `
-      <figure class="photo" data-i="${i}" tabindex="0">
-        <img loading="lazy" src="${esc(p._url || p.src)}" width="${+p.w || ""}" height="${+p.h || ""}" alt="${esc(strict(p.caption))}">
-        ${strict(p.caption) ? `<figcaption>${esc(strict(p.caption))}</figcaption>` : ""}
-      </figure>`).join("")}</div>
-    ${photos.length ? "" : `<div class="empty">${t("photoEmpty")}</div>`}`;
-  if ($("#add-photo")) $("#add-photo").onclick = photoForm;
-  app.querySelectorAll(".photo").forEach(f => {
-    f.onclick = () => lightbox(photos, +f.dataset.i);
-    f.onkeydown = e => { if (e.key === "Enter") lightbox(photos, +f.dataset.i); };
-  });
+  return {
+    title: t("photos"),
+    html: `${pageHead(t("photos"), t("photoSub", photos.length), t("addPhoto"))}
+      ${photos.length ? `<div class="photo-grid">${photos.map((p, i) => `
+        <button type="button" class="photo" style="--r:${(p.w / p.h) || 1};--i:${Math.min(i, 8)}" aria-label="${esc(strict(p.caption) || t("photoN", i + 1))}">
+          <img loading="lazy" src="${media(p.thumb || p.src)}" alt="">${strict(p.caption) ? `<span>${esc(strict(p.caption))}</span>` : ""}
+        </button>`).join("")}</div>` : empty(t("photoEmpty"))}`,
+    ready() {
+      $(".add-btn")?.addEventListener("click", async () => { await ownerTools(); photoForm(); });
+      $$(".photo").forEach((b, i) => (b.onclick = () => lightbox(photos, i)));
+    },
+  };
 }
-
 function lightbox(photos, i) {
-  const d = openModal(`<div class="lb"></div>`);
+  const d = openModal("");
   d.classList.add("lightbox");
+  const arrow = (n, label, icon) => `<button class="btn round" type="button" data-go="${n}" title="${t(label)}" aria-label="${t(label)}"${photos[i + n] ? "" : " disabled"}>${icon}</button>`;
   const draw = () => {
-    const p = photos[i];
-    d.querySelector(".lb").innerHTML = `
-      <img src="${esc(p._url || p.src)}" alt="${esc(strict(p.caption))}">
-      <div class="lb-bar">
-        <button class="btn" data-go="-1" ${i ? "" : "disabled"}>←</button>
-        <div class="lb-cap">${strict(p.caption) ? `<b>${esc(strict(p.caption))}</b><br>` : ""}<span class="muted">${fmtDate(p.date)}</span></div>
-        ${delBtn("data-del")}
-        <button class="btn" data-go="1" ${i < photos.length - 1 ? "" : "disabled"}>→</button>
-        <button class="btn" data-x>✕</button>
-      </div>`;
+    const p = photos[i], cap = strict(p.caption);
+    d.innerHTML = `<img src="${media(p.src)}" alt="${esc(cap || t("photoN", i + 1))}" width="${+p.w || ""}" height="${+p.h || ""}">
+      <div class="lb-bar">${arrow(-1, "prevPhoto", ICON.back)}<p>${cap ? `<b>${esc(cap)}</b><br>` : ""}<span class="muted">${time(p.date)}</span></p>${tools()}${arrow(1, "nextPhoto", ICON.next)}
+      <button class="btn round" type="button" data-close title="${t("close")}" aria-label="${t("close")}">${ICON.close}</button></div>`;
+    [photos[i - 1], photos[i + 1]].forEach(x => { if (x) new Image().src = FRESH.get(x.src) || x.src; });
   };
-  const go = n => { const j = i + n; if (j >= 0 && j < photos.length) { i = j; draw(); } };
+  const go = n => { if (photos[i + n]) { i += n; draw(); $(`[data-go="${n}"]:enabled`, d)?.focus(); } };
   d.addEventListener("keydown", e => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); });
-  d.querySelector(".lb").onclick = async e => {
-    const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.go) return go(+b.dataset.go);
-    if ("x" in b.dataset) return d.close();
-    if ("del" in b.dataset) {
-      const p = photos[i];
-      if (!confirm(t("confirmDel"))) return;
-      const ok = await withBusy(b, async () => {
-        const list = (await readRepoJson("photos/list.json")).filter(x => x.id !== p.id);
-        await commitFiles("Delete photo", [{ path: p.src, remove: true }, { path: "photos/list.json", text: jsonText(list) }]);
-        LISTS.photos = LISTS.photos.filter(x => x.id !== p.id);
-      });
-      if (ok) { d.close(); toast(t("deleted")); viewPhotos(); }
-    }
-  };
+  let x0 = null;
+  d.addEventListener("touchstart", e => (x0 = e.touches.length === 1 ? e.touches[0].clientX : null), { passive: true });
+  d.addEventListener("touchend", e => {
+    const dx = x0 === null ? 0 : e.changedTouches[0].clientX - x0;
+    x0 = null;
+    if (Math.abs(dx) > 50) go(dx > 0 ? -1 : 1);
+  }, { passive: true });
+  d.addEventListener("click", async e => {
+    const b = e.target.closest("button");
+    if (b?.dataset.go) go(+b.dataset.go);
+    if (b?.dataset.act) { await ownerTools(); b.dataset.act === "edit" ? (d.close(), photoForm(photos[i])) : deletePhoto(photos[i], b, d); }
+  });
   draw();
 }
 
-// 上传前在浏览器里缩小到最长边 2000px 并转成 JPEG（同时去掉照片里的拍摄地点等信息）
-async function shrinkPhoto(file, max = 2000) {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
-  if (!blob) throw new Error("encode");
-  return { blob, w: c.width, h: c.height };
+/* ---------- 路由：#/ 首页、#/blog、#/post/…、#experience 之类的首页小节 ---------- */
+const VIEWS = {
+  "": viewHome, blog: viewBlog, post: viewPost, podcast: viewPodcast, photos: viewPhotos,
+  write: async slug => { await ownerTools(); return viewWrite(slug); },
+  admin: async () => { await ownerTools(); return viewAdmin(); },
+};
+function where() {
+  const h = location.hash, decode = s => { try { return decodeURIComponent(s); } catch { return s; } };
+  if (!h.startsWith("#/")) return { page: "", arg: "", section: decode(h.slice(1)) };
+  const [page, ...rest] = h.slice(2).split("/");
+  return { page: VIEWS[page] ? page : "", arg: decode(rest.join("/")) };
+}
+let turn = 0;
+async function route({ y = 0, focus = false } = {}) {
+  const my = ++turn, live = () => my === turn, { page, arg, section } = where();
+  const tab = { "": "home", post: "blog", write: "blog" }[page] || page;
+  $$("[data-link]").forEach(a => a.dataset.link === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const slow = setTimeout(() => live() && root.classList.add("busy"), 300);   // 网络慢时，顶栏下面出现加载动画
+  let v;
+  try { v = await VIEWS[page](arg, live); }
+  catch (e) {
+    console.error(e);
+    if (e.status === 401) toast(e.message, 7000);
+    v = { html: `<div class="empty"><p>${t("loadFail")}</p><button class="btn" type="button">${t("retry")}</button></div>`, ready() { $(".empty button").onclick = () => route(); } };
+  }
+  clearTimeout(slow);
+  if (!live() || !v) return;          // 等待期间又去了别的页面，丢掉这次结果
+  root.classList.remove("busy");
+  $$("dialog[open]").forEach(d => d.dirty || d.close());
+  app.innerHTML = v.html;
+  document.title = v.title ? `${v.title} · ${L(S.name)}` : `${L(S.name)} · ${L(S.title)}`;
+  const filled = v.ready?.();
+  if (y) await filled;                // 后退时等内容排好，再回到原来的位置
+  if (!live()) return;
+  scrollTo({ top: y, behavior: "instant" });
+  if (section && !y) showSection(section);
+  else if (focus) app.focus({ preventScroll: true });
+}
+function showSection(id, smooth) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: smooth && !calm.matches ? "smooth" : "instant" });
+  el.focus({ preventScroll: true });
 }
 
-function photoForm() {
-  const d = openModal(`
-    <h3>${t("addPhoto")}</h3>
-    <label>${t("fPhotos")}<input class="field" type="file" id="p-files" accept="image/*" multiple></label>
-    <div class="thumbs" id="p-thumbs"></div>
-    <label>${t("fCaption")}<input class="field" id="p-cap"></label>
-    <label>${t("fDate")}<input class="field" type="date" id="p-date" value="${today()}"></label>
-    ${otherFields(`<label>${t("fCaption")}<input class="field" id="p-cap2"></label>`)}
-    <div class="cta"><button class="btn primary" id="p-pub">${t("publish")}</button><button class="btn" data-close>${t("cancel")}</button></div>`);
-  const q = s => d.querySelector(s);
-  q("#p-files").onchange = e => {
-    q("#p-thumbs").innerHTML = [...e.target.files].map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join("");
-  };
-  q("#p-pub").onclick = async e => {
-    const files = [...q("#p-files").files];
-    if (!files.length) return toast(t("needPhotos"));
-    const date = q("#p-date").value || today();
-    const caption = bilingual(q("#p-cap").value.trim(), q("#p-cap2").value.trim());
-    const ok = await withBusy(e.currentTarget, async () => {
-      const stamp = Date.now().toString(36), items = [], changes = [];
-      for (const [n, f] of files.entries()) {
-        let img;
-        try { img = await shrinkPhoto(f); } catch { throw new Error(t("photoBad", f.name)); }
-        const id = `${stamp}-${n}`, src = `photos/img/${date}-${id}.jpg`;
-        items.push({ id, date, src, w: img.w, h: img.h, caption, _url: URL.createObjectURL(img.blob) });
-        changes.push({ path: src, blob: img.blob });
-      }
-      const clean = items.map(({ _url, ...x }) => x);
-      const list = [...clean, ...(await readRepoJson("photos/list.json"))];
-      await commitFiles(`Add ${items.length} photo${items.length > 1 ? "s" : ""}`, [...changes, { path: "photos/list.json", text: jsonText(list) }]);
-      const old = LISTS.photos || [];
-      LISTS.photos = list.map(x => items.find(o => o.id === x.id) || old.find(o => o.id === x.id) || x);
-    });
-    if (ok) { d.close(); toast(t("published")); viewPhotos(); }
-  };
-}
+// 记住每个历史页面滚动到了哪里，后退和刷新都能回到原位
+history.scrollRestoration = "manual";
+const newKey = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let spots = new Map(), here = history.state?.k;
+try { spots = new Map(JSON.parse(sessionStorage.getItem("spots") || "[]")); } catch { /* 没有就从头开始 */ }
+const firstY = here ? spots.get(here) || 0 : 0;
+if (!here) history.replaceState({ ...history.state, k: (here = newKey()) }, "");
+addEventListener("hashchange", () => {
+  spots.set(here, scrollY);
+  const back = history.state?.k;      // 有编号说明是前进或后退
+  here = back || newKey();
+  if (!back) history.replaceState({ k: here }, "");
+  route({ y: back ? spots.get(here) || 0 : 0, focus: true });
+});
+addEventListener("pagehide", () => {
+  spots.set(here, scrollY);
+  try { sessionStorage.setItem("spots", JSON.stringify([...spots].slice(-40))); } catch { /* 存不了就算了 */ }
+});
 
-/* ---------- Admin (owner mode on / off) ---------- */
-function viewAdmin() {
-  app.innerHTML = `
-    <h1 class="page-title"><span class="gradient-text">${t("adminTitle")}</span></h1>
-    <div class="card admin">
-      ${isOwner() ? `<p>✅ ${t("adminOn")}</p><div class="cta"><button class="btn" id="a-off">${t("adminOff")}</button></div>` : `
-      <p>${t("adminIntro")}</p>
-      <div class="prose admin-steps">${t("adminSteps", esc(GH.owner), esc(GH.repo))}</div>
-      <input class="field" type="password" id="a-token" autocomplete="off" placeholder="${esc(t("adminPh"))}">
-      <div class="cta"><button class="btn primary" id="a-save">${t("adminSave")}</button></div>`}
-    </div>`;
-  if ($("#a-off")) $("#a-off").onclick = () => { localStorage.removeItem(TOKEN_KEY); Object.keys(LISTS).forEach(k => delete LISTS[k]); viewAdmin(); };
-  if ($("#a-save")) $("#a-save").onclick = async e => {
-    const tok = $("#a-token").value.trim(); if (!tok) return;
-    const ok = await withBusy(e.currentTarget, async () => {
-      const repo = await gh("", {}, tok);
-      if (!repo.permissions || !repo.permissions.push) throw new Error(t("adminBad"));
-      localStorage.setItem(TOKEN_KEY, tok);
-    });
-    if (ok) { Object.keys(LISTS).forEach(k => delete LISTS[k]); toast(t("adminOk")); viewAdmin(); }
-  };
-}
-
-function toast(msg) {
-  let el = $(".toast");
-  if (!el) { el = document.createElement("div"); el.className = "toast"; document.body.appendChild(el); }
-  el.textContent = msg; el.classList.add("show");
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2600);
-}
-
-/* ---------- Router ---------- */
-async function route(keepScroll) {
-  const h = location.hash.slice(1) || "/";
-  const [, page, arg] = h.split("/");
-  document.querySelectorAll("[data-link]").forEach(a => a.classList.toggle("active", a.dataset.link === (page || "home") || (page === "post" && a.dataset.link === "blog")));
-  document.title = L(S.name);
-  if (keepScroll !== true) window.scrollTo({ top: 0 });
-  if (page === "blog") await viewBlog();
-  else if (page === "post") await viewPost(decodeURIComponent(arg || ""));
-  else if (page === "write") viewWrite();
-  else if (page === "podcast") await viewPodcast();
-  else if (page === "photos") await viewPhotos();
-  else if (page === "admin") viewAdmin();
-  else await viewHome();
-}
-window.addEventListener("hashchange", () => route());
-applyChrome();
-route();
-
-/* ---------- Spotlight hover + reading progress ---------- */
+document.addEventListener("click", e => {
+  if (e.target.closest("#skip")) { e.preventDefault(); app.focus(); }
+  const a = e.target.closest("a[data-section]");
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  spots.set(here, scrollY);
+  history.pushState({ k: (here = newKey()) }, "", "#" + a.dataset.section);
+  showSection(a.dataset.section, true);
+});
+// 可点击的卡片跟着鼠标发光；文章页顶部的阅读进度
 document.addEventListener("pointermove", e => {
-  const c = e.target.closest?.(".card"); if (!c) return;
+  const c = e.pointerType === "mouse" && e.target.closest?.("a.card");
+  if (!c) return;
   const r = c.getBoundingClientRect();
   c.style.setProperty("--mx", e.clientX - r.left + "px");
   c.style.setProperty("--my", e.clientY - r.top + "px");
-});
-window.addEventListener("scroll", () => {
-  const p = $("#progress"); if (!p) return;
-  const h = document.documentElement;
-  p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100 + "%";
-});
+}, { passive: true });
+addEventListener("scroll", () => {
+  const p = $("#progress");
+  if (p) p.style.transform = `scaleX(${scrollY / Math.max(1, root.scrollHeight - innerHeight)})`;
+}, { passive: true });
+
+applyChrome();
+route({ y: firstY });
+if (isOwner()) ownerTools().catch(e => console.warn(e));
