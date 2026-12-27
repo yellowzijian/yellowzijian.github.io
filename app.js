@@ -26,7 +26,7 @@ const strict = v => (v && typeof v === "object") ? (v[LANG] || "") : (v || "");
 const T = {
   en: {
     skip: "Skip to content", menu: "Main menu", langToggle: "Language", themeToggle: "Switch between dark and light",
-    home: "Home", blog: "Blog", podcast: "Podcast", photos: "Photos", admin: "Admin",
+    home: "Home", blog: "Blog", podcast: "Podcast", photos: "Photos", admin: "Admin", money: "Finances",
     hi: "Hi, I'm ", hi2: "", hiEnd: ".", clock: x => `${x} local time`, readBlog: "Read the blog",
     experience: "Experience", education: "Education", skills: "Skills", now: "Now",
     simTitle: "The Tweedie distribution, simulated live",
@@ -48,7 +48,7 @@ const T = {
   },
   zh: {
     skip: "跳到正文", menu: "主菜单", langToggle: "语言", themeToggle: "切换深色和浅色",
-    home: "首页", blog: "博客", podcast: "播客", photos: "照片", admin: "管理",
+    home: "首页", blog: "博客", podcast: "播客", photos: "照片", admin: "管理", money: "记账",
     hi: "你好，", hi2: "我是", hiEnd: "。", clock: x => `当地时间 ${x}`, readBlog: "阅读博客",
     experience: "工作经历", education: "教育背景", skills: "专业技能", now: "正在做",
     simTitle: "Tweedie 分布实时模拟",
@@ -88,7 +88,7 @@ function applyChrome() {
   $("#theme-toggle").setAttribute("aria-label", t("themeToggle"));
   $("#lang-toggle").setAttribute("aria-label", t("langToggle"));
   $$("#lang-toggle button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === LANG));
-  $("#footer-links").innerHTML = S.links.map(l => linkTo(l)).join("") + `<a href="#/admin">${t("admin")}</a>`;
+  $("#footer-links").innerHTML = S.links.map(l => linkTo(l)).join("") + (isOwner() ? `<a href="money/">${t("money")}</a>` : "") + `<a href="#/admin">${t("admin")}</a>`;
 }
 function setLang(next) { LANG = next; applyChrome(); }
 

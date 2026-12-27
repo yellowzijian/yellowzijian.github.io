@@ -409,7 +409,7 @@ async function viewAdmin() {
       <p class="muted small-text">${t("adminKeep")}</p><p class="muted small-text">${t("adminNote")}</p>
     </form>`}`,
     ready() {
-      const refresh = () => { Object.keys(LISTS).forEach(k => delete LISTS[k]); route(); };
+      const refresh = () => { Object.keys(LISTS).forEach(k => delete LISTS[k]); applyChrome(); route(); };
       if (on) $("#a-off").onclick = () => { store.del(TOKEN_KEY); refresh(); };
       else $("#a-form").onsubmit = async e => {
         e.preventDefault();

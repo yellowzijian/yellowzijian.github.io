@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>记账</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='8' width='3' height='6' rx='1' fill='%23257de0'/%3E%3Crect x='6.5' y='4' width='3' height='10' rx='1' fill='%23257de0'/%3E%3Crect x='11' y='6' width='3' height='8' rx='1' fill='%23257de0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>记账</h1>
+  <p class="quiet" id="updated">正在读取…</p>
+  <div class="actions"><a href="../">回到网站</a></div>
+</header>
+
+<div id="problem" class="problem" role="alert" hidden></div>
+
+<section id="empty" class="empty" hidden></section>
+
+<main id="report" hidden>
+  <div class="filters" id="filters"></div>
+  <div id="notes" class="notes"></div>
+
+  <section class="overview">
+    <div id="headline"></div>
+    <figure id="trend" class="trend"></figure>
+  </section>
+
+  <section id="unknown" class="unknown" hidden></section>
+
+  <div class="pair">
+    <section><h2>花在哪些类别</h2><div id="categories" class="bars"></div></section>
+    <section><h2>花钱最多的商家</h2><div id="merchants" class="bars"></div></section>
+  </div>
+
+  <section id="unusual"></section>
+  <section id="recurring"></section>
+
+  <section id="details">
+    <h2>明细</h2>
+    <div class="table-tools" id="table-tools"></div>
+    <div id="table"></div>
+  </section>
+
+  <section id="sources"></section>
+</main>
+
+<div id="tip" class="tip" role="status" hidden></div>
+<script src="online.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
